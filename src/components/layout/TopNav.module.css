@@ -4,7 +4,8 @@
 
 .link {
   display: block;
-  padding: 6px 12px;
+  padding: 6px 10px;
+  white-space: nowrap;
   border-radius: 999px;
   color: var(--mantine-color-gray-7);
   text-decoration: none;

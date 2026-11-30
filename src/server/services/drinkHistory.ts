@@ -19,7 +19,7 @@ const WINDOW_DAYS = 7;
 const TOP_ITEMS = 3;
 
 /** Hoá đơn đã gửi người xem thấy được; chọn một người thì chỉ lấy hoá đơn người đó có phần */
-function drinkBillsWhere(viewer: User, userId?: number): Prisma.BillWhereInput {
+export function drinkBillsWhere(viewer: User, userId?: number): Prisma.BillWhereInput {
   return {
     AND: [
       visibleBillsWhere(viewer),
@@ -48,7 +48,7 @@ type DrinkBillRow = Prisma.BillGetPayload<{ include: typeof drinkBillInclude }>;
 type DrinkItem = { name: string; portions: number };
 
 /** Gộp món trùng tên (vd hai dòng "Trà đào") thành một, cộng số phần */
-function mergeItems(items: DrinkItem[]): DrinkItem[] {
+export function mergeItems(items: DrinkItem[]): DrinkItem[] {
   const merged = new Map<string, DrinkItem>();
   for (const item of items) {
     const name = item.name.trim();

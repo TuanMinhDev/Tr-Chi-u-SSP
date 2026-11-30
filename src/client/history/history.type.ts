@@ -1,3 +1,4 @@
+import type { getDrinkCalendar } from "@/server/services/drinkCalendar";
 import type { drinkSummary, getDrinkHistory } from "@/server/services/drinkHistory";
 import type { getHistory } from "@/server/services/history";
 import type { historyPeople, personSummary } from "@/server/services/historySummary";
@@ -17,6 +18,10 @@ export type IDrinkHistoryPage = Awaited<ReturnType<typeof getDrinkHistory>>;
 export type IDrinkDay = IDrinkHistoryPage["days"][number];
 export type IDrinkBill = IDrinkDay["bills"][number];
 export type IDrinkSummary = Awaited<ReturnType<typeof drinkSummary>>;
+
+export type IDrinkCalendarPage = Awaited<ReturnType<typeof getDrinkCalendar>>;
+export type ICalendarMonth = IDrinkCalendarPage["months"][number];
+export type ICalendarDay = ICalendarMonth["days"][number];
 
 export interface HistoryFilter {
   /** null = mọi người */

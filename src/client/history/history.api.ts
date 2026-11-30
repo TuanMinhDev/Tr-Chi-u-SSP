@@ -5,6 +5,7 @@ import type {
   ActivityFilter,
   HistoryFilter,
   HistoryKind,
+  IDrinkCalendarPage,
   IDrinkHistoryPage,
   IDrinkSummary,
   IHistoryPage,
@@ -17,6 +18,7 @@ export const GET_HISTORY_PEOPLE = "history/people";
 export const GET_HISTORY_SUMMARY = "history/summary";
 export const GET_DRINK_HISTORY = "history/drinks";
 export const GET_DRINK_SUMMARY = "history/drinks/summary";
+export const GET_DRINK_CALENDAR = "history/calendar";
 
 const historyUri = {
   list: "/history",
@@ -24,6 +26,7 @@ const historyUri = {
   summary: "/history/summary",
   drinks: "/history/drinks",
   drinkSummary: "/history/drinks/summary",
+  calendar: "/history/calendar",
 };
 
 export const historyApis = {
@@ -33,6 +36,7 @@ export const historyApis = {
   summary: (userId: number) => api.get<ApiResponse<IPersonSummary>>(historyUri.summary, { params: { userId } }),
   drinks: (params: { userId?: number; before?: string }) => api.get<ApiResponse<IDrinkHistoryPage>>(historyUri.drinks, { params }),
   drinkSummary: (userId: number) => api.get<ApiResponse<IDrinkSummary>>(historyUri.drinkSummary, { params: { userId } }),
+  calendar: (params: { userId?: number; month?: string }) => api.get<ApiResponse<IDrinkCalendarPage>>(historyUri.calendar, { params }),
 };
 
 // -- Hooks --
@@ -82,5 +86,28 @@ export function useGetDrinkSummary(userId: number | null) {
     queryFn: () => historyApis.drinkSummary(userId ?? 0),
     select: (r) => r.data.data,
     enabled: userId !== null,
+  });
+}
+
+/** Lịch uống: mỗi trang 3 tháng (tháng này trước) — gọi fetchNextPage để xem các tháng trước */
+export function useGetDrinkCalendar(userId: number | null, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: [GET_DRINK_CALENDAR, userId ?? "all"],
+    queryFn: ({ pageParam }) => historyApis.calendar({ userId: userId ?? undefined, month: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.data.data.nextMonth ?? undefined,
+    select: (d) => d.pages.flatMap((p) => p.data.data.months),
+    refetchInterval: 60_000,
+    enabled,
+  });
+}
+
+/** Ai uống gì trong một ngày (bấm vào ô trên lịch) — lấy trang "Đã uống" kết thúc ở ngày đó */
+export function useGetDrinkDay(userId: number | null, day: string | null) {
+  return useQuery({
+    queryKey: [GET_DRINK_HISTORY, userId ?? "all", "day", day],
+    queryFn: () => historyApis.drinks({ userId: userId ?? undefined, before: addDays(day ?? "", 1) }),
+    select: (r) => r.data.data.days.find((d) => d.day === day)?.bills ?? [],
+    enabled: day !== null,
   });
 }

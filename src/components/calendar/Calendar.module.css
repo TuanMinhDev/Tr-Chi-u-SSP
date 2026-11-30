@@ -1,0 +1,158 @@
+/* Lịch uống: mỗi tháng một khung, ngày không uống là chấm, ngày có uống là ô vuông bo góc chứa icon món */
+
+.month {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 22px;
+  overflow: hidden;
+}
+
+.monthHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 12px 16px;
+  background: #fbf7f2;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px 12px 14px;
+}
+
+.weekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+  padding-bottom: 2px;
+}
+
+.cell {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e8ddd2;
+}
+
+.dot[data-today] {
+  width: 9px;
+  height: 9px;
+  background: var(--mantine-color-brand-6);
+  box-shadow: 0 0 0 3px var(--mantine-color-brand-1);
+}
+
+/* Ô ngày có uống */
+.tile {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 28%;
+  cursor: pointer;
+  box-shadow:
+    0 2px 6px rgba(123, 58, 15, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+  transition: transform 120ms ease;
+}
+
+.tile:active {
+  transform: scale(0.92);
+}
+
+.tile:focus-visible,
+.add:focus-visible {
+  outline: 2px solid var(--mantine-color-brand-6);
+  outline-offset: 2px;
+}
+
+.tile[data-today] {
+  box-shadow:
+    0 0 0 2px var(--app-surface),
+    0 0 0 4px var(--mantine-color-brand-5);
+}
+
+.icon {
+  position: absolute;
+  display: block;
+}
+
+/* 1 món: icon lớn giữa ô */
+.single {
+  inset: 11%;
+}
+
+/* 2 món: một icon góc trên trái, một icon góc dưới phải (đè nhẹ lên nhau) */
+.first {
+  left: 4%;
+  top: 4%;
+  width: 62%;
+  height: 62%;
+}
+
+.second {
+  right: 4%;
+  bottom: 4%;
+  width: 62%;
+  height: 62%;
+  filter: drop-shadow(-1px -1px 0 rgba(255, 255, 255, 0.9));
+}
+
+/* 3 món trở lên: 1 icon + "+N" */
+.more {
+  position: absolute;
+  right: 6%;
+  bottom: 6%;
+  min-width: 46%;
+  padding: 1px 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--mantine-color-brand-9);
+  font-size: clamp(10px, 2.6vw, 13px);
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hôm nay chưa có gì: ô "+" để chụp hoá đơn */
+.add {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border-radius: 28%;
+  border: 2px dashed var(--mantine-color-brand-4);
+  background: var(--mantine-color-brand-0);
+  color: var(--mantine-color-brand-7);
+}
+
+/* Keyframes riêng của module (tên animation trong CSS module bị đổi tên nên không dùng chung tc-pop) */
+@keyframes pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tile {
+    animation: pop 320ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+}

@@ -1,7 +1,18 @@
 "use client";
 
 import { Badge, Button, Card, Group, Image, NavLink, Stack, Text } from "@mantine/core";
-import { IconAlertTriangle, IconChevronRight, IconHistory, IconKey, IconLogout, IconRobot, IconUsers, IconUsersGroup } from "@tabler/icons-react";
+import {
+  IconAlertTriangle,
+  IconCalendarMonth,
+  IconChartBar,
+  IconChevronRight,
+  IconHistory,
+  IconKey,
+  IconLogout,
+  IconRobot,
+  IconUsers,
+  IconUsersGroup,
+} from "@tabler/icons-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useGetMe, useLogout } from "@/client/auth/auth.api";
@@ -17,6 +28,17 @@ const ADMIN_LINKS = [
   { href: "/admin/members", label: "Thành viên", description: "Khoá tài khoản, đặt lại mật khẩu", icon: IconUsers },
   { href: "/rooms", label: "Phòng", description: "Tạo phòng, thêm người, mã phòng", icon: IconUsersGroup },
   { href: "/admin/ai", label: "Cài đặt AI", description: "Key Gemini, OpenRouter đọc hoá đơn", icon: IconRobot },
+];
+
+const MY_LINKS = [
+  {
+    href: (meId: number) => historyHref({ userId: meId }),
+    label: "Lịch sử của tôi",
+    description: "Hoá đơn đã chụp, tiền đã trả / đã nhận theo ngày giờ",
+    icon: IconHistory,
+  },
+  { href: () => "/calendar", label: "Lịch uống", description: "Mỗi ngày uống gì, xem theo tháng", icon: IconCalendarMonth },
+  { href: () => "/stats", label: "Thống kê", description: "Tiêu bao nhiêu, món & quán hay gọi, xếp hạng", icon: IconChartBar },
 ];
 
 export default function ProfilePage() {
@@ -68,15 +90,18 @@ export default function ProfilePage() {
         )}
 
         <Card p={4}>
-          <NavLink
-            component={Link}
-            href={historyHref({ userId: me.id })}
-            label="Lịch sử của tôi"
-            description="Hoá đơn đã chụp, tiền đã trả / đã nhận theo ngày giờ"
-            leftSection={<IconHistory size={20} />}
-            rightSection={<IconChevronRight size={16} />}
-            style={{ borderRadius: 12 }}
-          />
+          {MY_LINKS.map((link) => (
+            <NavLink
+              key={link.label}
+              component={Link}
+              href={link.href(me.id)}
+              label={link.label}
+              description={link.description}
+              leftSection={<link.icon size={20} />}
+              rightSection={<IconChevronRight size={16} />}
+              style={{ borderRadius: 12 }}
+            />
+          ))}
         </Card>
 
         <ProfileForm me={me} />

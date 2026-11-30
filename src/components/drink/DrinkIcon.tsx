@@ -1,7 +1,8 @@
 import { drinkKind, type DrinkKind } from "@/lib/drinkKind";
 import { DrinkArt } from "./DrinkArt";
 
-const TILE: Record<DrinkKind, string> = {
+/** Màu nền ô icon theo loại món */
+export const DRINK_TILE: Record<DrinkKind, string> = {
   milk: "#f7e9dc",
   coffee: "#efe4da",
   fruit: "#fde9d9",
@@ -29,7 +30,7 @@ export function DrinkIcon({ name = "", kind, size = 36 }: Props) {
         width: size,
         height: size,
         borderRadius: Math.round(size * 0.3),
-        background: TILE[k],
+        background: DRINK_TILE[k],
         display: "inline-grid",
         placeItems: "center",
         flex: "none",

@@ -25,3 +25,14 @@ export const drinkHistoryQuerySchema = z.object({
 });
 
 export type DrinkHistoryQuery = z.output<typeof drinkHistoryQuerySchema>;
+
+/** GET /api/history/calendar?userId=&month=2026-11 — `month`: tháng mới nhất của trang (mặc định tháng này) */
+export const drinkCalendarQuerySchema = z.object({
+  userId: userId.optional(),
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Tháng không hợp lệ")
+    .optional(),
+});
+
+export type DrinkCalendarQuery = z.output<typeof drinkCalendarQuerySchema>;

@@ -390,6 +390,33 @@ Một vòng quay chung cho cả phòng (admin chọn phòng). Ai trong phòng c�
 | TC32.9 | Vòng của hôm qua | Tự thành vòng trước |
 | TC32.10 | Hai người thêm / quay cùng lúc | Chỉ một vòng, chỉ một lần quay |
 
+### UC38 · Lịch uống (`/calendar`)
+Lịch theo tháng kiểu "Kỷ niệm": mỗi tháng một khung 7 cột (thứ Hai đầu tuần). Ngày không uống là **chấm**. Ngày có uống là **ô vuông bo góc chứa icon món**: 1–2 món thì hiện đủ, **từ 3 món trở lên thì 1 icon + "+N"** (N = số món còn lại). Món xếp theo số phần, nhiều nhất trước. Ngày có hoá đơn mà không ghi món thì vẽ theo tên quán. Hôm nay chưa có gì thì hiện ô **"+"** để chụp hoá đơn; các ngày sau hôm nay để trống. Bấm một ô sẽ mở bảng các hoá đơn hôm đó (ai uống gì + phần tiền), có nút "Xem trong Lịch sử".
+Mặc định là **của tôi**; hàng chọn người đổi được sang người khác hoặc "Mọi người" (admin mặc định "Mọi người"). Một người thì gồm món của họ + món chung của hoá đơn họ có phần; "Mọi người" thì gồm mọi món cả nhóm gọi. Mỗi trang 3 tháng tính lùi. Tháng đầu trang luôn hiện, kể cả khi trống; các tháng trống khác bị bỏ. "Xem các tháng trước" nhảy tới tháng gần nhất còn hoá đơn. Lấy ngày theo ngày trên hoá đơn, chỉ tính hoá đơn đã gửi mà người xem thấy được. Trên điện thoại vào từ nút ở đầu Trang chủ và mục Tôi; trên máy tính có ở menu trên.
+
+| Mã | Trường hợp | Kết quả đúng |
+|---|---|---|
+| TC38.1 | Xem mọi người | Mỗi ngày đủ món cả nhóm, món trùng tên gộp lại, nhiều phần nhất trước; tháng trống (không phải tháng đầu) bị bỏ |
+| TC38.2 | Chọn một người | Món của họ + món chung; chia đều không chọn món thì món của hoá đơn tính là món chung |
+| TC38.3 | Trang sau | Tháng đầu trang trống vẫn hiện; `nextMonth` = tháng cũ hơn gần nhất có hoá đơn, hết thì null |
+| TC38.4 | Tháng sai / người ngoài phòng | `month=2025-13` → 400; người ngoài phòng chỉ thấy tháng trống |
+| TC38.5 | Ô ngày (test logic) | 1–2 món hiện đủ; 3 món → 1 icon + "+2"; 5 món → 1 icon + "+4"; lưới tháng bắt đầu thứ Hai |
+
+### UC39 · Thống kê (`/stats`)
+Xem theo **tháng** hoặc **năm** (nút Tháng / Năm + ‹ ›, không tiến quá tháng / năm hiện tại), theo ngày trên hoá đơn, chỉ tính hoá đơn đã gửi mà người xem thấy được. Mặc định là số **của tôi**; chọn "Mọi người" để xem cả nhóm.
+- **Số tổng**: đã tiêu (một người = phần tiền của họ; cả nhóm = tổng các hoá đơn, đều gồm tiền xe), so với kỳ trước (tăng / giảm %), số ngày uống, số ly / phần (một người thì chỉ tính món có chọn họ), trung bình mỗi ngày.
+- **Biểu đồ cột tiền theo tháng**: xem tháng thì gồm tháng đó + 5 tháng trước, cột tháng đang xem đậm; xem năm thì gồm 12 tháng của năm. Rê chuột / chạm vào cột để xem số, bấm cột để chuyển sang tháng đó.
+- **Món hay gọi** (top 5 theo số phần) và **quán hay đặt** (top 5 theo số lần, tên quán gộp hoa / thường).
+- **Bảng xếp hạng cả nhóm** (không phụ thuộc người đang chọn, top 5): uống nhiều (số phần, bằng nhau thì xét tiền), trả quán nhiều (tổng tiền các hoá đơn đã trả quán trước), trả nợ nhanh (trung bình từ lúc gửi hoá đơn đến lần báo trả / nhận tiền mặt đầu tiên).
+
+| Mã | Trường hợp | Kết quả đúng |
+|---|---|---|
+| TC39.1 | Một người theo tháng | Tiền, số ngày, số hoá đơn, số phần, trung bình mỗi ngày đúng; tiền tháng trước đúng; biểu đồ 6 tháng |
+| TC39.2 | Cả nhóm | Tổng các hoá đơn; món hay gọi gộp trùng tên; quán "Phúc Long" và "phúc long " tính là một |
+| TC39.3 | Theo năm | Biểu đồ 12 tháng của năm, tổng cả năm |
+| TC39.4 | Bảng xếp hạng | Đúng thứ tự cả 3 bảng; người báo trả trước đứng trên ở bảng trả nợ nhanh |
+| TC39.5 | Kỳ sai / thiếu kỳ / người ngoài phòng | 400; xem số của người ngoài phòng → 404; người ngoài phòng không thấy số của phòng |
+
 ### UC33 · Bảo mật chung
 | Mã | Trường hợp | Kết quả đúng |
 |---|---|---|

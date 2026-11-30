@@ -1,7 +1,7 @@
 "use client";
 
 import { ActionIcon, Anchor, Stack, Text } from "@mantine/core";
-import { IconHistory, IconReceipt, IconSparkles } from "@tabler/icons-react";
+import { IconCalendarMonth, IconChartBar, IconHistory, IconReceipt, IconSparkles } from "@tabler/icons-react";
 import Link from "next/link";
 import { useGetMe } from "@/client/auth/auth.api";
 import { useGetBills } from "@/client/bills/bills.api";
@@ -21,6 +21,12 @@ import { useTagline } from "@/components/home/useTagline";
 import { JoinRoomCard } from "@/components/room/JoinRoomCard";
 import { Section } from "@/components/Section";
 import { formatVnd, sum } from "@/lib/money";
+
+const SHORTCUTS = [
+  { href: "/calendar", label: "Lịch uống", icon: IconCalendarMonth },
+  { href: "/stats", label: "Thống kê", icon: IconChartBar },
+  { href: "/history", label: "Lịch sử", icon: IconHistory },
+];
 
 /** Tổng tiền của cả mục, hiện bên phải tiêu đề */
 function SectionTotal({ value, color }: { value: number; color: string }) {
@@ -57,9 +63,12 @@ export default function HomePage() {
           )
         }
         actions={
-          <ActionIcon component={Link} href="/history" variant="light" size="lg" radius="xl" aria-label="Lịch sử" hiddenFrom="sm">
-            <IconHistory size={20} />
-          </ActionIcon>
+          // Điện thoại không có tab riêng cho Lịch sử / Lịch / Thống kê → 3 nút tròn ở đây
+          SHORTCUTS.map(({ href, label, icon: Icon }) => (
+            <ActionIcon key={href} component={Link} href={href} variant="light" size="lg" radius="xl" aria-label={label} hiddenFrom="sm">
+              <Icon size={20} />
+            </ActionIcon>
+          ))
         }
       />
 
