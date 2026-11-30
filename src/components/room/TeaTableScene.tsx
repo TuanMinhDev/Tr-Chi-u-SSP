@@ -16,10 +16,21 @@ export interface Seat {
   isMe: boolean;
 }
 
-/** Bàn tối đa 6 ghế cho dễ nhìn; đông hơn thì ghế cuối hiện "+N" */
-export const MAX_SEATS = 6;
+/** Mỗi bàn tối đa 5 ghế cho thoáng; 6–10 người thì kê thêm bàn thứ hai */
+export const SEATS_PER_TABLE = 5;
+/** Tối đa 2 bàn; đông hơn thì ghế cuối hiện "+N" */
+export const MAX_SEATS = SEATS_PER_TABLE * 2;
 
 const W = 360;
+/** Phần tường phía trên bàn đầu (dây cờ, đèn) */
+const TOP = 38;
+/** Chiều cao một bàn: người + mặt bàn + bảng tên */
+const TABLE_H = 166;
+/** Mỗi ghế rộng tối đa chừng này — ít người thì ngồi gần nhau ở giữa bàn */
+const MAX_SLOT = 80;
+/** Ước lượng bề rộng 1 ký tự tên (chữ 12px đậm) + lề hai bên của bảng tên */
+const CHAR_W = 6.9;
+const TAG_PAD = 16;
 const FLAG_COLORS = ["#de864c", "#f2c14e", "#e48aa3", "#5aa36f", "#8f6fd6"];
 
 interface Props {
@@ -30,9 +41,41 @@ interface Props {
   onSelect: (id: number) => void;
 }
 
+interface Table {
+  /** Mép trên của bàn (toạ độ y trong khung vẽ) */
+  top: number;
+  slot: number;
+  places: { seat: Seat; cx: number; index: number }[];
+  /** Vị trí ô "+N" (chỉ ở bàn cuối khi phòng quá đông) */
+  moreX: number | null;
+}
+
+/** Xếp chỗ: ≤5 người ngồi 1 bàn, đông hơn chia đều 2 bàn (bàn trên nhiều hơn nếu lẻ) */
+function arrange(seats: Seat[], extra: number): Table[] {
+  const columns = seats.length + (extra > 0 ? 1 : 0);
+  const counts = columns <= SEATS_PER_TABLE ? [columns] : [Math.ceil(columns / 2), Math.floor(columns / 2)];
+  let next = 0;
+  return counts.map((count, row) => {
+    const slot = Math.min(MAX_SLOT, W / count);
+    const start = (W - slot * count) / 2;
+    const cx = (k: number) => start + slot * (k + 0.5);
+    const taken = seats.slice(next, next + count);
+    const places = taken.map((seat, k) => ({ seat, cx: cx(k), index: next + k }));
+    next += taken.length;
+    return { top: TOP + row * TABLE_H, slot, places, moreX: taken.length < count ? cx(count - 1) : null };
+  });
+}
+
+/** Tên vừa bảng gỗ: dài quá thì cắt bớt và thêm "…" */
+function nameTag(name: string, maxW: number) {
+  const maxChars = Math.max(2, Math.floor((maxW - TAG_PAD) / CHAR_W));
+  const label = name.length > maxChars ? `${name.slice(0, maxChars - 1)}…` : name;
+  return { label, width: Math.min(maxW, TAG_PAD + label.length * CHAR_W) };
+}
+
 /**
  * Cảnh bàn trà hoạt hình: mỗi người trong phòng là một nhân vật ngồi sau ly món hay gọi, tên ở bảng gỗ.
- * Chạm (hoặc Enter) vào một người → nhân vật nhảy lên và chọn người đó.
+ * Đông hơn 5 người thì chia 2 bàn để không chật. Chạm (hoặc Enter) vào một người → nhân vật nhảy lên và chọn người đó.
  */
 export function TeaTableScene({ seats, extra, selectedId, onSelect }: Props) {
   const [hop, setHop] = useState<number | null>(null);
@@ -42,8 +85,8 @@ export function TeaTableScene({ seats, extra, selectedId, onSelect }: Props) {
     return () => clearTimeout(t);
   }, [hop]);
 
-  const columns = seats.length + (extra > 0 ? 1 : 0);
-  const slot = W / Math.max(columns, 1);
+  const tables = arrange(seats, extra);
+  const height = TOP + tables.length * TABLE_H;
   const pick = (id: number) => {
     onSelect(id);
     setHop(id);
@@ -56,14 +99,14 @@ export function TeaTableScene({ seats, extra, selectedId, onSelect }: Props) {
   };
 
   return (
-    <svg viewBox={`0 0 ${W} 232`} role="group" aria-label="Bàn trà của phòng" style={{ display: "block", width: "100%", height: "auto" }}>
+    <svg viewBox={`0 0 ${W} ${height}`} role="group" aria-label="Bàn trà của phòng" style={{ display: "block", width: "100%", height: "auto" }}>
       <defs>
         <linearGradient id="tc-wall" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#fdf3ea" />
           <stop offset="1" stopColor="#f6dcc8" />
         </linearGradient>
       </defs>
-      <rect width={W} height="232" fill="url(#tc-wall)" />
+      <rect width={W} height={height} fill="url(#tc-wall)" />
       <path d="M0 6q180 26 360 0" fill="none" stroke="#c9905f" strokeWidth={1.2} />
       {Array.from({ length: 13 }, (_, i) => {
         const x = 8 + i * 28;
@@ -85,69 +128,76 @@ export function TeaTableScene({ seats, extra, selectedId, onSelect }: Props) {
         <circle cx="180" cy="48" r="4" fill="#ffe9a8" />
       </g>
 
-      {seats.map((s, i) => {
-        const cx = slot * (i + 0.5);
+      {tables.map((table, row) => {
+        const T = table.top;
+        const tagY = T + 130;
         return (
-          <g key={s.id} transform={`translate(${cx - 36} 46)`} className={hop === s.id ? "tc-hop" : undefined} onClick={() => pick(s.id)} style={{ cursor: "pointer" }}>
-            <g className="tc-bob" style={{ animationDelay: `${(i * 0.55).toFixed(2)}s` }}>
-              <AvatarFigure look={s.look} blinkDelay={(i * 1.3) % 4} />
-            </g>
-          </g>
-        );
-      })}
+          <g key={row}>
+            {row > 0 && <rect x="0" y={T - 4} width={W} height="4" fill="#ecc9ae" opacity={0.6} />}
 
-      <rect x="14" y="160" width="332" height="72" rx="4" fill="#b07a4c" />
-      <rect x="4" y="144" width="352" height="18" rx="9" fill="#d29a66" />
-      <rect x="12" y="146.5" width="336" height="3" rx="1.5" fill="#fff" opacity={0.2} />
-      <path d="M14 222h332" stroke="#9a6a40" strokeWidth={2} opacity={0.5} />
+            {table.places.map(({ seat: s, cx, index }) => (
+              <g key={s.id} transform={`translate(${cx - 36} ${T + 8})`} className={hop === s.id ? "tc-hop" : undefined} onClick={() => pick(s.id)} style={{ cursor: "pointer" }}>
+                <g className="tc-bob" style={{ animationDelay: `${(index * 0.55).toFixed(2)}s` }}>
+                  <AvatarFigure look={s.look} blinkDelay={(index * 1.3) % 4} />
+                </g>
+              </g>
+            ))}
 
-      {seats.map((s, i) => {
-        const cx = slot * (i + 0.5);
-        const tagW = Math.min(slot - 8, 18 + s.name.length * 7.4);
-        const badgeX = cx + tagW / 2 - 3;
-        const on = selectedId === s.id;
-        return (
-          <g key={s.id} className="tc-seat" role="button" tabIndex={0} aria-label={`${s.name}: xem thông tin`} aria-pressed={on} onClick={() => pick(s.id)} onKeyDown={onKey(s.id)} style={{ cursor: "pointer", outline: "none" }}>
-            <rect x={cx - slot / 2} y="40" width={slot} height="160" fill="transparent" />
-            <g transform={`translate(${cx - 19} ${s.drink === "cake" || s.drink === "bowl" ? 115 : 109}) scale(0.95)`}>
-              <DrinkArt kind={s.drink} />
-            </g>
-            {s.drink === "tea" && (
-              <g className="tc-steam" fill="none" stroke="#d6b79a" strokeWidth={1.6} strokeLinecap="round" opacity={0.7}>
-                <path d={`M${cx - 5} 106c-2.5-3 2.5-5 0-8.5`} />
-                <path d={`M${cx + 3} 103c-2.5-3 2.5-5 0-8.5`} style={{ animationDelay: "1.2s" }} />
+            <rect x="14" y={T + 122} width="332" height="44" rx="4" fill="#b07a4c" />
+            <rect x="4" y={T + 106} width="352" height="18" rx="9" fill="#d29a66" />
+            <rect x="12" y={T + 108.5} width="336" height="3" rx="1.5" fill="#fff" opacity={0.2} />
+            <path d={`M14 ${T + 156}h332`} stroke="#9a6a40" strokeWidth={2} opacity={0.5} />
+
+            {table.places.map(({ seat: s, cx }) => {
+              const tag = nameTag(s.name, table.slot - 6);
+              const badgeX = cx + tag.width / 2 - 3;
+              const on = selectedId === s.id;
+              const low = s.drink === "cake" || s.drink === "bowl";
+              return (
+                <g key={s.id} className="tc-seat" role="button" tabIndex={0} aria-label={`${s.name}: xem thông tin`} aria-pressed={on} onClick={() => pick(s.id)} onKeyDown={onKey(s.id)} style={{ cursor: "pointer", outline: "none" }}>
+                  <rect x={cx - table.slot / 2} y={T} width={table.slot} height="160" fill="transparent" />
+                  <g transform={`translate(${cx - 19} ${T + (low ? 83 : 77)}) scale(0.95)`}>
+                    <DrinkArt kind={s.drink} />
+                  </g>
+                  {s.drink === "tea" && (
+                    <g className="tc-steam" fill="none" stroke="#d6b79a" strokeWidth={1.6} strokeLinecap="round" opacity={0.7}>
+                      <path d={`M${cx - 5} ${T + 74}c-2.5-3 2.5-5 0-8.5`} />
+                      <path d={`M${cx + 3} ${T + 71}c-2.5-3 2.5-5 0-8.5`} style={{ animationDelay: "1.2s" }} />
+                    </g>
+                  )}
+                  <rect className="tc-tag" x={cx - tag.width / 2} y={tagY} width={tag.width} height="24" rx="12" fill={on ? "var(--mantine-color-brand-7)" : s.isMe ? "#fdf3ec" : "#fff"} />
+                  <text x={cx} y={tagY + 16.4} textAnchor="middle" fontSize="12" fontWeight={700} fill={on ? "#fff" : "#3b2a1e"}>
+                    {tag.label}
+                  </text>
+                  {s.isAdmin && (
+                    <>
+                      <circle cx={badgeX} cy={tagY + 1} r="6" fill="#f2c14e" />
+                      <path d={`M${badgeX} ${tagY - 2.4}l1 2.2 2.4.3-1.8 1.6.5 2.4-2.1-1.2-2.1 1.2.5-2.4-1.8-1.6 2.4-.3z`} fill="#fff" />
+                    </>
+                  )}
+                  {!s.hasBank && (
+                    <>
+                      <circle cx={s.isAdmin ? badgeX - 13 : badgeX} cy={tagY + 1} r="6" fill="#e8590c" />
+                      <text x={s.isAdmin ? badgeX - 13 : badgeX} y={tagY + 4.6} textAnchor="middle" fontSize="9" fontWeight={800} fill="#fff">
+                        !
+                      </text>
+                    </>
+                  )}
+                </g>
+              );
+            })}
+
+            {table.moreX !== null && extra > 0 && (
+              <g>
+                <circle cx={table.moreX} cy={T + 72} r="22" fill="#fff" stroke="#de864c" strokeWidth={1.6} strokeDasharray="4 3" />
+                <text x={table.moreX} y={T + 78} textAnchor="middle" fontSize="16" fontWeight={800} fill="#964815">
+                  +{extra}
+                </text>
               </g>
             )}
-            <rect className="tc-tag" x={cx - tagW / 2} y="172" width={tagW} height="24" rx="12" fill={on ? "var(--mantine-color-brand-7)" : s.isMe ? "#fdf3ec" : "#fff"} />
-            <text x={cx} y="188.4" textAnchor="middle" fontSize="12" fontWeight={700} fill={on ? "#fff" : "#3b2a1e"}>
-              {s.name.length > 10 ? `${s.name.slice(0, 9)}…` : s.name}
-            </text>
-            {s.isAdmin && (
-              <>
-                <circle cx={badgeX} cy="173" r="6" fill="#f2c14e" />
-                <path d={`M${badgeX} 169.6l1 2.2 2.4.3-1.8 1.6.5 2.4-2.1-1.2-2.1 1.2.5-2.4-1.8-1.6 2.4-.3z`} fill="#fff" />
-              </>
-            )}
-            {!s.hasBank && (
-              <>
-                <circle cx={s.isAdmin ? badgeX - 13 : badgeX} cy="173" r="6" fill="#e8590c" />
-                <text x={s.isAdmin ? badgeX - 13 : badgeX} y="176.6" textAnchor="middle" fontSize="9" fontWeight={800} fill="#fff">
-                  !
-                </text>
-              </>
-            )}
           </g>
         );
       })}
-
-      {extra > 0 && (
-        <g>
-          <circle cx={slot * (seats.length + 0.5)} cy="110" r="22" fill="#fff" stroke="#de864c" strokeWidth={1.6} strokeDasharray="4 3" />
-          <text x={slot * (seats.length + 0.5)} y="116" textAnchor="middle" fontSize="16" fontWeight={800} fill="#964815">
-            +{extra}
-          </text>
-        </g>
-      )}
     </svg>
   );
 }

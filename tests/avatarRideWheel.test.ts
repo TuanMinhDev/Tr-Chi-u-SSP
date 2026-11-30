@@ -14,7 +14,7 @@ import { generateJoinCode, isJoinCodeShape, normalizeJoinCode } from "@/lib/join
 import { cloudinaryConfig, cloudinarySignature } from "@/server/cloudinary";
 import { extractJson } from "@/server/services/billScan/failure";
 import { aiSettingsSchema, createAiKeySchema } from "@/server/validators/ai";
-import { indexAtPointer, spinTo } from "@/lib/wheel";
+import { cleanOpinion, indexAtPointer, personLabel, rotationTo, sameOpinion, spinJitter } from "@/lib/wheel";
 import { avatarMatchesGender, registerFieldsSchema } from "@/server/validators/auth";
 
 describe("avatar theo giới tính", () => {
@@ -135,17 +135,39 @@ describe("icon món", () => {
 });
 
 describe("vòng quay", () => {
-  it("ô dừng dưới kim đúng là ô đã chọn, và luôn quay thêm ít nhất 5 vòng", () => {
+  it("ô dừng dưới kim đúng là ô máy chủ đã chọn, và luôn quay thêm ít nhất 5 vòng", () => {
     const rng = seededRandom(9);
     let rotation = 0;
-    for (const count of [2, 3, 5, 8, 12]) {
+    for (const count of [2, 3, 5, 8, 12, 24]) {
       for (let i = 0; i < 50; i++) {
-        const next = spinTo(count, rotation, rng);
-        expect(next.rotation - rotation).toBeGreaterThanOrEqual(5 * 360);
-        expect(indexAtPointer(count, next.rotation)).toBe(next.index);
-        rotation = next.rotation;
+        const index = Math.floor(rng() * count);
+        const next = rotationTo(count, index, rotation, rng());
+        expect(next - rotation).toBeGreaterThanOrEqual(5 * 360);
+        expect(indexAtPointer(count, next)).toBe(index);
+        rotation = next;
       }
     }
+  });
+
+  it("mọi máy dừng cùng một chỗ cho cùng một lần quay", () => {
+    expect(spinJitter(17)).toBe(spinJitter(17));
+    for (const id of [1, 2, 99, 12345]) {
+      expect(spinJitter(id)).toBeGreaterThanOrEqual(0);
+      expect(spinJitter(id)).toBeLessThan(1);
+    }
+    expect(rotationTo(1, 0, 90)).toBe(90);
+  });
+
+  it("tên người nhập: Họ tên (biệt danh), trùng thì hiện một lần", () => {
+    expect(personLabel({ fullName: "Hồ Tuấn Minh", displayName: "Minh béo" })).toBe("Hồ Tuấn Minh (Minh béo)");
+    expect(personLabel({ fullName: "Lan", displayName: "lan" })).toBe("Lan");
+    expect(personLabel({ fullName: " ", displayName: "Na" })).toBe("Na");
+  });
+
+  it("ý kiến: gộp khoảng trắng, so trùng không phân biệt hoa thường", () => {
+    expect(cleanOpinion("  Trà   đào  ")).toBe("Trà đào");
+    expect(sameOpinion("TRÀ ĐÀO", " trà  đào")).toBe(true);
+    expect(sameOpinion("Trà đào", "Trà sữa")).toBe(false);
   });
 });
 

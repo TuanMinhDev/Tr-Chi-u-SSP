@@ -318,6 +318,7 @@ Mỗi trường hợp test có mã `TCxx.y`. Test tự động nằm ở `tests/
 | TC30.14 | OpenRouter hết lượt trong ngày | Key nghỉ tới 0h UTC (7:00 sáng VN); hết key thì báo nhập tay, vẫn tạo nháp |
 | TC30.15 | Model OpenRouter không đọc được ảnh / tên sai định dạng | Báo đổi model, key không bị nghỉ / 400 |
 | TC30.16 | Model Gemini quá tải (503 "high demand") | Không ghi lỗi lên key, không thử tiếp các key Gemini khác (cùng model), chuyển sang OpenRouter |
+| TC30.18 | Gemini chậm (chưa trả lời sau 40 giây — hàng chờ Google kẹt) | Bỏ, chuyển ngay sang OpenRouter; key Gemini không bị ghi lỗi (chạy test với `AI_FIRST_TOKEN_TIMEOUT_MS=1500`) |
 | TC30.17 | Model Gemini quá tải, không có key OpenRouter | Báo "đang quá tải bên Google (không phải lỗi key)", gợi ý đổi model; vẫn tạo nháp |
 
 ---
@@ -348,8 +349,21 @@ Chạy test này: đặt `CRON_SECRET` giống nhau cho **cả** app lẫn lện
 | TC31.1 | Mở Lịch sử | Có hoạt động theo ngày, lọc được theo người |
 |---|---|---|
 
-### UC32 · Vòng quay "Hôm nay ăn gì"
-Chạy hoàn toàn trên máy người dùng (không gọi server). Phép tính góc quay có test logic: ô dừng dưới kim đúng là ô đã chọn, luôn quay ít nhất 5 vòng.
+### UC32 · Vòng quay ý kiến (theo phòng)
+Một vòng quay chung cho cả phòng (admin chọn phòng). Ai trong phòng cũng nhập ý kiến; mỗi ý kiến hiện kèm "Họ tên (biệt danh)" người nhập. Máy chủ chọn ý kiến trúng, mọi máy đang mở trang quay tới đúng ô đó. Trình duyệt hỏi máy chủ mỗi 1,5 giây nên ý kiến / lần quay của người khác hiện gần như ngay. Lịch sử ghi lần 1, lần 2… của vòng hôm nay và vài vòng trước. Sang ngày mới (giờ VN) hoặc có người bấm "Vòng mới" thì vòng cũ chuyển thành vòng trước. Giới hạn: 24 ý kiến mỗi vòng, 5 ý kiến mỗi người. Sau mỗi lần quay phải chờ 6 giây mới quay tiếp được, để máy khác kịp xem hết vòng quay. Phép tính góc quay có test logic: ô dừng dưới kim đúng là ô máy chủ chọn, luôn quay ít nhất 5 vòng.
+
+| Mã | Trường hợp | Kết quả đúng |
+|---|---|---|
+| TC32.1 | Một người thêm ý kiến | Người khác trong phòng thấy ngay, kèm họ tên + biệt danh |
+| TC32.2 | Quay khi dưới 2 ý kiến; ý kiến rỗng / quá 40 ký tự | 400 |
+| TC32.3 | Quay hai lần liền | Lần 1, lần 2; người khác bấm khi vòng đang quay → 409 `WHEEL_BUSY` |
+| TC32.4 | Một người thêm trùng ý kiến của chính mình | 409; người khác cùng ý kiến vẫn thêm được |
+| TC32.5 | Thêm ý kiến thứ 6 | 400 `WHEEL_MY_LIMIT` |
+| TC32.6 | Bỏ ý kiến của người khác | 403 (người nhập hoặc admin mới bỏ được); lịch sử vẫn giữ ý kiến đã trúng |
+| TC32.7 | Người ngoài phòng xem / thêm | 404 |
+| TC32.8 | Vòng mới | Hết ý kiến trên vòng, các lần quay sang "vòng trước", vòng sau đếm lại từ lần 1 |
+| TC32.9 | Vòng của hôm qua | Tự thành vòng trước |
+| TC32.10 | Hai người thêm / quay cùng lúc | Chỉ một vòng, chỉ một lần quay |
 
 ### UC33 · Bảo mật chung
 | Mã | Trường hợp | Kết quả đúng |

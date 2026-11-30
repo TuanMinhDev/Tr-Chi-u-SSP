@@ -47,7 +47,9 @@ export function RoomView({
   const ordered = [...room.members].sort(
     (a, b) => Number(b.id === meId) - Number(a.id === meId),
   );
-  const seats: Seat[] = ordered.slice(0, MAX_SEATS).map((m) => ({
+  // Quá 2 bàn thì chừa ghế cuối cho ô "+N"
+  const shown = ordered.length > MAX_SEATS ? MAX_SEATS - 1 : MAX_SEATS;
+  const seats: Seat[] = ordered.slice(0, shown).map((m) => ({
     id: m.id,
     name: m.displayName,
     look: m.avatar,
@@ -95,7 +97,7 @@ export function RoomView({
         ) : (
           <TeaTableScene
             seats={seats}
-            extra={Math.max(0, room.members.length - MAX_SEATS)}
+            extra={room.members.length - seats.length}
             selectedId={selected}
             onSelect={setSelected}
           />

@@ -4,6 +4,39 @@ import { StreamBrokenError, type AiFailure } from "./failure";
 import { ScanError } from "./schema";
 
 /**
+ * Gemini miễn phí lúc nhanh (vài giây) lúc kẹt hàng chờ (đo được 78–174 giây cho cùng một ảnh).
+ * Quá thời gian này mà chưa có chữ nào thì bỏ, để app chuyển ngay sang key dự phòng (OpenRouter).
+ * Đổi được bằng biến AI_FIRST_TOKEN_TIMEOUT_MS (test dùng số nhỏ).
+ */
+const firstTokenTimeoutMs = () => Number(process.env.AI_FIRST_TOKEN_TIMEOUT_MS) || 40_000;
+/** Đã bắt đầu trả chữ thì cho chạy tiếp, nhưng cả lần gọi không quá chừng này (Vercel cắt ở 300 giây) */
+const TOTAL_TIMEOUT_MS = 150_000;
+
+/** Gemini chưa trả lời gì sau `firstTokenTimeoutMs` */
+export class GeminiTimeoutError extends Error {}
+
+/** Hẹn giờ huỷ: chưa có chữ đầu tiên sau `firstTokenTimeoutMs` → huỷ; có chữ rồi thì chỉ còn giới hạn tổng */
+function deadline() {
+  const ctrl = new AbortController();
+  let timedOut = false;
+  const first = setTimeout(() => {
+    timedOut = true;
+    ctrl.abort();
+  }, firstTokenTimeoutMs());
+  const total = setTimeout(() => ctrl.abort(), TOTAL_TIMEOUT_MS);
+  return {
+    signal: ctrl.signal,
+    gotFirstToken: () => clearTimeout(first),
+    /** Lỗi do hết hạn chờ → đổi thành GeminiTimeoutError để chuyển sang key dự phòng */
+    wrap: (err: unknown) => (timedOut ? new GeminiTimeoutError(`Gemini chưa trả lời sau ${firstTokenTimeoutMs() / 1000} giây`) : err),
+    done: () => {
+      clearTimeout(first);
+      clearTimeout(total);
+    },
+  };
+}
+
+/**
  * Gửi 1–3 ảnh (JPEG) của cùng một đơn cho Gemini bằng 1 key, nhận kết quả dạng stream:
  * mỗi đoạn chữ mới gọi `onText(toànBộChữĐãNhận)` để app hiện dần từng món. Trả JSON thô cuối cùng.
  */
@@ -16,30 +49,39 @@ export async function streamWithGemini(
   onText: (text: string) => void,
 ) {
   const client = new GoogleGenAI({ apiKey });
-  const stream = await client.models.generateContentStream({
-    model,
-    contents: [
-      {
-        role: "user",
-        parts: [
-          ...images.map((image) => ({ inlineData: { mimeType: "image/jpeg", data: image.toString("base64") } })),
-          { text: prompt },
-        ],
-      },
-    ],
-    config: { responseMimeType: "application/json", responseJsonSchema: jsonSchema, temperature: 0 },
-  });
+  const timer = deadline();
+  const stream = await client.models
+    .generateContentStream({
+      model,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            ...images.map((image) => ({ inlineData: { mimeType: "image/jpeg", data: image.toString("base64") } })),
+            { text: prompt },
+          ],
+        },
+      ],
+      config: { responseMimeType: "application/json", responseJsonSchema: jsonSchema, temperature: 0, abortSignal: timer.signal },
+    })
+    .catch((err: unknown) => {
+      timer.done();
+      throw timer.wrap(err);
+    });
 
   let text = "";
   try {
     for await (const chunk of stream) {
       if (!chunk.text) continue;
+      timer.gotFirstToken();
       text += chunk.text;
       onText(text);
     }
   } catch (err) {
     if (text) throw new StreamBrokenError("Mất kết nối với Gemini giữa chừng, thử lại nhé");
-    throw err;
+    throw timer.wrap(err);
+  } finally {
+    timer.done();
   }
 
   if (!text) throw new ScanError("AI không trả về kết quả, bạn nhập tay giúp nhé");
@@ -52,16 +94,22 @@ export async function streamWithGemini(
 
 /** Gửi ảnh + hướng dẫn, nhận một JSON (không stream) — dùng đọc hoá đơn xe */
 export async function generateJsonWithGemini(apiKey: string, model: string, images: Buffer[], prompt: string, jsonSchema: object) {
-  const res = await new GoogleGenAI({ apiKey }).models.generateContent({
+  const timer = deadline();
+  const res = await new GoogleGenAI({ apiKey }).models
+    .generateContent({
     model,
-    contents: [
-      {
-        role: "user",
-        parts: [...images.map((image) => ({ inlineData: { mimeType: "image/jpeg", data: image.toString("base64") } })), { text: prompt }],
-      },
-    ],
-    config: { responseMimeType: "application/json", responseJsonSchema: jsonSchema, temperature: 0 },
-  });
+      contents: [
+        {
+          role: "user",
+          parts: [...images.map((image) => ({ inlineData: { mimeType: "image/jpeg", data: image.toString("base64") } })), { text: prompt }],
+        },
+      ],
+      config: { responseMimeType: "application/json", responseJsonSchema: jsonSchema, temperature: 0, abortSignal: timer.signal },
+    })
+    .catch((err: unknown) => {
+      throw timer.wrap(err);
+    })
+    .finally(timer.done);
   if (!res.text) throw new ScanError("AI không đọc được hoá đơn xe, bạn nhập số tiền giúp nhé");
   try {
     return JSON.parse(res.text) as unknown;
@@ -77,6 +125,10 @@ export async function checkGeminiKey(apiKey: string, model: string) {
 
 /** Phân loại lỗi Gemini để biết nên đổi key hay dừng */
 export function classifyGeminiError(err: unknown, model: string): AiFailure {
+  // Chậm là do hàng chờ của Google (key nào cũng vậy) → không ghi lỗi lên key, sang ngay key dự phòng
+  if (err instanceof GeminiTimeoutError) {
+    return { kind: "MODEL", message: `Gemini đang chậm (chưa trả lời sau ${firstTokenTimeoutMs() / 1000} giây) — chuyển sang key dự phòng` };
+  }
   if (!(err instanceof ApiError)) {
     return { kind: "OTHER", message: "Không gọi được Gemini, kiểm tra mạng" };
   }

@@ -426,6 +426,23 @@ describe("UC30b OpenRouter dự phòng", () => {
     for (const id of [busy1, busy2]) expect(await keyView(id)).toMatchObject({ status: "READY", lastError: null });
   });
 
+  it.skipIf(!process.env.AI_FIRST_TOKEN_TIMEOUT_MS)(
+    "TC30.18 Gemini chậm (quá hạn chờ chữ đầu tiên) → bỏ, sang OpenRouter ngay; key Gemini không bị ghi lỗi; hoá đơn xe cũng vậy",
+    async () => {
+      const [slow] = await useAiKeys(admin, [{ label: "Gemini chậm", apiKey: "AIzaSySLOW_key_for_e2e_000000001" }, OR_KEY]);
+      await setGemini();
+      const t0 = Date.now();
+      const r = await scan(payer.client, room.id, [await pngImage()]);
+      expect(r.done.scanError).toBeNull();
+      expect(Date.now() - t0).toBeLessThan(5000);
+      expect((await geminiCalls()).at(-1)).toContain("sk-or-v1-TEST_good");
+      expect(await keyView(slow)).toMatchObject({ status: "READY", lastError: null });
+      const draft = (await payer.client.post("/bills", { roomId: room.id })).data.id;
+      const ride = await payer.client.post(`/bills/${draft}/rides`, form({}, { image: await pngImage("GrabCar") }));
+      expect(ride.data).toMatchObject({ name: "GrabCar tới Phê La", amount: 60000, error: null });
+    },
+  );
+
   it("TC30.17 model Gemini quá tải, không có key OpenRouter → báo quá tải (không phải lỗi key), vẫn tạo nháp", async () => {
     await useAiKeys(admin, [{ label: "Gemini 1", apiKey: "AIzaSyBUSY_key_for_e2e_000000001" }]);
     const r = await scan(payer.client, room.id, [await pngImage()]);

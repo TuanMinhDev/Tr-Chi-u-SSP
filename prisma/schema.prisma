@@ -100,6 +100,9 @@ model User {
   roomsCreated  Room[]          @relation("RoomCreator")
   rooms         RoomMember[]
   shareEvents   ShareEvent[]
+  wheelRounds   WheelRound[]    @relation("WheelRoundCreator")
+  wheelEntries  WheelEntry[]
+  wheelSpins    WheelSpin[]     @relation("WheelSpinner")
 }
 
 /// Phòng = nhóm người hay đi trà chiều cùng nhau. App hiện chỉ dùng 1 phòng (không cho tạo thêm),
@@ -119,6 +122,7 @@ model Room {
   createdBy User         @relation("RoomCreator", fields: [createdById], references: [id])
   members   RoomMember[]
   bills     Bill[]
+  wheel     WheelRound[]
 }
 
 model RoomMember {
@@ -331,4 +335,59 @@ model AppSetting {
   key       String   @id @db.VarChar(100)
   value     String   @db.VarChar(255)
   updatedAt DateTime @updatedAt
+}
+
+/// Vòng quay ý kiến của một phòng: ai trong phòng cũng thêm ý kiến và quay được, máy khác thấy gần như ngay.
+/// Mỗi phòng một vòng đang dùng trong ngày (giờ VN); sang ngày mới hoặc có người bấm "Vòng mới" thì vòng cũ thành lịch sử.
+model WheelRound {
+  id          Int       @id @default(autoincrement())
+  roomId      Int
+  createdById Int
+  createdAt   DateTime  @default(now())
+  /// Có người bấm "Vòng mới" → đóng vòng này (vòng của ngày cũ thì tự coi như đã đóng)
+  closedAt    DateTime?
+
+  room      Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  createdBy User         @relation("WheelRoundCreator", fields: [createdById], references: [id])
+  entries   WheelEntry[]
+  spins     WheelSpin[]
+
+  @@index([roomId, createdAt])
+}
+
+/// Một ý kiến (một ô trên vòng) — hiện kèm "Họ tên (biệt danh)" người nhập
+model WheelEntry {
+  id        Int       @id @default(autoincrement())
+  roundId   Int
+  userId    Int
+  text      String    @db.VarChar(40)
+  createdAt DateTime  @default(now())
+  /// Đã bỏ khỏi vòng — giữ dòng để lịch sử quay vẫn hiện đúng ý kiến đã trúng
+  removedAt DateTime?
+
+  round WheelRound  @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  user  User        @relation(fields: [userId], references: [id])
+  wins  WheelSpin[]
+
+  @@index([roundId])
+}
+
+/// Một lần quay: lần thứ mấy trong vòng, ai quay, trúng ý kiến nào (máy chủ chọn ngẫu nhiên)
+model WheelSpin {
+  id         Int      @id @default(autoincrement())
+  roundId    Int
+  /// Lần 1, lần 2… trong vòng
+  number     Int
+  spunById   Int
+  entryId    Int
+  /// Số ý kiến trên vòng lúc quay
+  entryCount Int
+  createdAt  DateTime @default(now())
+
+  round  WheelRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  spunBy User       @relation("WheelSpinner", fields: [spunById], references: [id])
+  entry  WheelEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@unique([roundId, number])
+  @@index([entryId])
 }

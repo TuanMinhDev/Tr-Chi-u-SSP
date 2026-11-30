@@ -1,6 +1,6 @@
 import { ApiError } from "@google/genai";
 import { describe, expect, it } from "vitest";
-import { classifyGeminiError } from "@/server/services/billScan/gemini";
+import { classifyGeminiError, GeminiTimeoutError } from "@/server/services/billScan/gemini";
 import { normalizeScan, ScanError } from "@/server/services/billScan/schema";
 
 describe("normalizeScan — chuẩn hoá kết quả AI", () => {
@@ -93,6 +93,12 @@ describe("classifyGeminiError — đổi key hay dừng", () => {
     expect(classifyGeminiError(apiError(404, "models/x is not found"), "x").kind).toBe("MODEL");
     expect(classifyGeminiError(apiError(500, "Internal error"), "m").kind).toBe("OTHER");
     expect(classifyGeminiError(new Error("fetch failed"), "m").kind).toBe("OTHER");
+  });
+
+  it("Gemini chậm quá hạn chờ: không phải lỗi key → bỏ qua các key Gemini khác, sang key dự phòng", () => {
+    const f = classifyGeminiError(new GeminiTimeoutError("chậm"), "gemini-3.5-flash");
+    expect(f.kind).toBe("MODEL");
+    expect(f.message).toContain("Gemini đang chậm");
   });
 
   it("503 model quá tải: không phải lỗi key → bỏ qua các key Gemini khác, báo đổi model", () => {

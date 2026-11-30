@@ -7,6 +7,7 @@ import { CLOUD } from "./env";
  * OPENROUTER_BASE_URL trỏ về đây + "/api/v1".
  * - Key chứa "QUOTA" → 429 hết lượt trong ngày; key chứa "INVALID" → key không hợp lệ;
  *   key Gemini chứa "BUSY" → 503 model quá tải (gọi đọc hoá đơn; kiểm tra key vẫn được);
+ *   key Gemini chứa "SLOW" → trả lời sau 5 giây (giả hàng chờ Google kẹt);
  *   key OpenRouter chứa "POLICY" → tài khoản chưa cho dùng model miễn phí.
  * - Nội dung trả về đặt trước qua POST /__scenario { bill, ride }.
  * - GET /__calls: các key đã được gọi theo thứ tự (để kiểm tra xoay vòng key, Gemini trước OpenRouter).
@@ -158,6 +159,8 @@ export function startFakeGemini(port: number) {
     if (key.includes("INVALID")) {
       return json(400, { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT" } });
     }
+    // Hàng chờ Google kẹt: trả lời sau 5 giây (app chạy test với AI_FIRST_TOKEN_TIMEOUT_MS nhỏ hơn thì phải bỏ, sang key dự phòng)
+    if (key.includes("SLOW") && req.method === "POST") await new Promise((r) => setTimeout(r, 5000));
     if (key.includes("BUSY") && req.method === "POST") {
       return json(503, { error: { code: 503, message: "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.", status: "UNAVAILABLE" } });
     }
