@@ -367,20 +367,22 @@ Chạy hoàn toàn trên máy người dùng (không gọi server). Phép tính 
 
 **Test đầu-cuối** (`npm run test:e2e`) gọi API của app đang chạy, dùng một database **riêng để test**. Để không đụng dữ liệu thật, test từ chối chạy nếu tên database không chứa chữ `test`.
 
-1. Tạo database test, chạy migration và seed:
+1. Tạo database test (PostgreSQL, vd Postgres.app trên máy), chạy migration và seed:
    ```bash
-   DATABASE_URL="mysql://root:MATKHAU@localhost:3306/tra_chieu_test" npx prisma migrate deploy
-   DATABASE_URL="mysql://root:MATKHAU@localhost:3306/tra_chieu_test" npx tsx prisma/seed.ts
+   export T="postgresql://TEN_MAC@localhost:5432/tra_chieu_test"
+   DATABASE_URL=$T npx tsx scripts/create-db.ts
+   DATABASE_URL=$T DIRECT_URL=$T npx prisma migrate deploy
+   DATABASE_URL=$T npx tsx prisma/seed.ts
    ```
 2. Build và chạy app trỏ vào database test, AI trỏ sang Gemini giả (test tự bật Gemini giả ở cổng 3199):
    ```bash
    npm run build
-   DATABASE_URL="mysql://root:MATKHAU@localhost:3306/tra_chieu_test" JWT_SECRET="bat-ky-chuoi-dai" \
+   DATABASE_URL=$T DIRECT_URL=$T JWT_SECRET="bat-ky-chuoi-dai" CRON_SECRET="ma-cron-test" \
    GOOGLE_GEMINI_BASE_URL="http://127.0.0.1:3199" OPENROUTER_BASE_URL="http://127.0.0.1:3199/api/v1" npx next start -p 3130
    ```
    Muốn chạy cả test ảnh Cloudinary (UC34): thêm `CLOUDINARY_URL="cloudinary://e2ekey:e2e-cloud-secret@tcssp-e2e" CLOUDINARY_API_BASE="http://127.0.0.1:3199"` vào **cả** lệnh chạy app lẫn lệnh chạy test (Cloudinary giả nằm cùng server Gemini giả). Không đặt thì 3 test này tự bỏ qua.
 3. Ở cửa sổ khác:
    ```bash
-   E2E_BASE_URL="http://127.0.0.1:3130" \
-   E2E_DATABASE_URL="mysql://root:MATKHAU@localhost:3306/tra_chieu_test" npm run test:e2e
+   E2E_BASE_URL="http://127.0.0.1:3130" CRON_SECRET="ma-cron-test" \
+   E2E_DATABASE_URL=$T npm run test:e2e
    ```

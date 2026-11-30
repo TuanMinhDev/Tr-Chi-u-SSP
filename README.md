@@ -23,10 +23,10 @@ Chọn ảnh đơn Grab → AI đọc món → chọn ai uống gì → mỗi ng
 
 ## Chạy lần đầu
 
-Cần Node 20+ và MySQL đang chạy.
+Cần Node 20+ và PostgreSQL đang chạy (trên Mac: mở [Postgres.app](https://postgresapp.com) → Initialize).
 
 ```bash
-cp .env.example .env      # điền DATABASE_URL (user/mật khẩu MySQL) và JWT_SECRET
+cp .env.example .env      # điền DATABASE_URL + DIRECT_URL (PostgreSQL) và JWT_SECRET
 npm install
 npm run setup             # tạo DB tra_chieu_ssp + bảng + tài khoản admin
 npm run dev               # http://localhost:3000

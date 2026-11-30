@@ -5,9 +5,13 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// PostgreSQL (Supabase khi chạy thật, Postgres.app trên máy).
+// DATABASE_URL: kết nối thường (trên Supabase dùng pooler cổng 6543, `?pgbouncer=true`) — app dùng.
+// DIRECT_URL: kết nối trực tiếp (Supabase: session pooler cổng 5432) — chỉ để chạy migration.
 datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum Role {

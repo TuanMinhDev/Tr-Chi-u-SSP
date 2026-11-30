@@ -21,7 +21,7 @@ export const E2E_ROOM = "Phòng E2E";
 /** Chặn chạy nhầm vào database thật: tên database phải có chữ "test" */
 export function assertTestEnv() {
   if (!BASE_URL) throw new Error("Thiếu E2E_BASE_URL (vd http://127.0.0.1:3130) — xem docs/use-cases.md");
-  const dbName = /\/([^/?]+)(\?|$)/.exec(DATABASE_URL.replace(/^mysql:\/\/[^/]+/, ""))?.[1] ?? "";
+  const dbName = /\/([^/?]+)(\?|$)/.exec(DATABASE_URL.replace(/^[a-z]+:\/\/[^/]+/, ""))?.[1] ?? "";
   if (!/test/i.test(dbName)) {
     throw new Error(`E2E_DATABASE_URL phải trỏ tới database test (tên có chữ "test"), đang là "${dbName || "trống"}"`);
   }
