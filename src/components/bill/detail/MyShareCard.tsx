@@ -5,6 +5,8 @@ import { IconCircleCheck, IconClockHour4, IconMoodConfused, IconReceiptRefund, I
 import { useState } from "react";
 import type { IBillDetail } from "@/client/bills/bills.type";
 import type { ClaimMethod } from "@/client/payments/payments.type";
+import { Confetti } from "@/components/Confetti";
+import { useFlashOnChange } from "@/components/Flash";
 import { formatDateTime } from "@/lib/date";
 import { formatVnd } from "@/lib/money";
 import { ClaimSheet } from "./ClaimSheet";
@@ -12,15 +14,28 @@ import { VietQrCard } from "./VietQrCard";
 
 type MyShare = NonNullable<IBillDetail["myShare"]>;
 
-/** Phần của tôi: còn nợ bao nhiêu + QR + "Tôi đã chuyển khoản" (gửi bill) / "Tôi quên chụp bill" / "Trả tiền mặt" */
+/**
+ * Phần của tôi: còn nợ bao nhiêu + QR + "Tôi đã chuyển khoản" (gửi bill) / "Tôi quên chụp bill" / "Trả tiền mặt".
+ * Người nhận bấm "Đã nhận" ở máy họ → thẻ đổi sang "Xong rồi!" + pháo giấy ngay trên máy tôi.
+ */
 export function MyShareCard({ share, payer }: { share: MyShare; payer: IBillDetail["payer"] }) {
   const [claimMode, setClaimMode] = useState<ClaimMethod | null>(null);
   const canPay = (share.status === "PENDING" || share.status === "DISPUTED") && share.outstanding > 0;
   const lastClaim = [...share.events].reverse().find((e) => e.type === "CLAIM" || e.type === "CLAIM_NO_PROOF" || e.type === "CLAIM_CASH");
   const claimedCash = share.status === "CLAIMED" && lastClaim?.type === "CLAIM_CASH";
+  const flashRef = useFlashOnChange<HTMLDivElement>(share.status, "ring");
+
+  // Vừa được xác nhận trong lúc đang mở trang (máy người nhận bấm "Đã nhận") → bắn pháo giấy
+  const [seenStatus, setSeenStatus] = useState(share.status);
+  const [party, setParty] = useState(0);
+  if (seenStatus !== share.status) {
+    setSeenStatus(share.status);
+    if (share.status === "CONFIRMED") setParty((n) => n + 1);
+  }
 
   return (
-    <Card style={{ borderColor: canPay ? "var(--mantine-color-brand-3)" : undefined }}>
+    <Card ref={flashRef} style={{ borderColor: canPay ? "var(--mantine-color-brand-3)" : undefined }}>
+      {party > 0 && <Confetti key={party} active />}
       <Stack gap="md">
         <div>
           <Text size="sm" c="dimmed">

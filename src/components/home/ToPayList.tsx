@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Fragment, useState } from "react";
 import type { IPayTo, IToPay } from "@/client/payments/payments.type";
 import { UserAvatar } from "@/components/avatar/UserAvatar";
+import { Flash } from "@/components/Flash";
 import { formatDate } from "@/lib/date";
 import { formatVnd, sum } from "@/lib/money";
 import { ShareStatusBadge } from "../bill/StatusBadge";
@@ -60,35 +61,37 @@ export function ToPayList({ items, payTo }: { items: IToPay[]; payTo: IPayTo[] }
               {list.map((item) => (
                 <Fragment key={item.shareId}>
                   <Divider color="var(--app-border)" my={8} />
-                  <Group justify="space-between" wrap="nowrap" gap="sm" align="flex-start">
-                    <Box
-                      component={Link}
-                      href={`/bills/${item.billId}`}
-                      aria-label={`Mở hoá đơn ${item.billTitle}`}
-                      style={{ display: "flex", gap: 8, alignItems: "flex-start", minWidth: 0, flex: 1, color: "inherit", textDecoration: "none" }}
-                    >
-                      <IconReceipt size={18} style={{ flex: "none", marginTop: 2, color: "var(--mantine-color-dimmed)" }} />
-                      <div style={{ minWidth: 0 }}>
-                        <Group gap={2} wrap="nowrap">
-                          <Text size="sm" fw={600} lineClamp={1}>
-                            {item.billTitle}
-                          </Text>
-                          <IconChevronRight size={14} style={{ flex: "none", color: "var(--mantine-color-dimmed)" }} />
-                        </Group>
-                        <Group gap={6} mt={2}>
-                          <Text size="xs" c="dimmed">
-                            {formatDate(item.billDate)}
-                          </Text>
-                          <ShareStatusBadge status={item.status} />
-                        </Group>
-                      </div>
-                    </Box>
-                    {many && (
-                      <Text size="sm" fw={700} className="tabular-nums" style={{ whiteSpace: "nowrap" }}>
-                        {formatVnd(item.amount)}
-                      </Text>
-                    )}
-                  </Group>
+                  <Flash value={`${item.status}:${item.amount}`} style={{ padding: "4px 6px", margin: "-4px -6px" }}>
+                    <Group justify="space-between" wrap="nowrap" gap="sm" align="flex-start">
+                      <Box
+                        component={Link}
+                        href={`/bills/${item.billId}`}
+                        aria-label={`Mở hoá đơn ${item.billTitle}`}
+                        style={{ display: "flex", gap: 8, alignItems: "flex-start", minWidth: 0, flex: 1, color: "inherit", textDecoration: "none" }}
+                      >
+                        <IconReceipt size={18} style={{ flex: "none", marginTop: 2, color: "var(--mantine-color-dimmed)" }} />
+                        <div style={{ minWidth: 0 }}>
+                          <Group gap={2} wrap="nowrap">
+                            <Text size="sm" fw={600} lineClamp={1}>
+                              {item.billTitle}
+                            </Text>
+                            <IconChevronRight size={14} style={{ flex: "none", color: "var(--mantine-color-dimmed)" }} />
+                          </Group>
+                          <Group gap={6} mt={2}>
+                            <Text size="xs" c="dimmed">
+                              {formatDate(item.billDate)}
+                            </Text>
+                            <ShareStatusBadge status={item.status} />
+                          </Group>
+                        </div>
+                      </Box>
+                      {many && (
+                        <Text size="sm" fw={700} className="tabular-nums" style={{ whiteSpace: "nowrap" }}>
+                          {formatVnd(item.amount)}
+                        </Text>
+                      )}
+                    </Group>
+                  </Flash>
                 </Fragment>
               ))}
             </Stack>

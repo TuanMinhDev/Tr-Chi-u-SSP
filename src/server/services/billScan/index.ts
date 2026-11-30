@@ -17,7 +17,7 @@ export interface ScanProgress {
 }
 
 /**
- * Đọc 1–3 ảnh của một đơn (Grab / đơn hàng nhóm / hoá đơn giấy) bằng AI (Gemini, dự phòng OpenRouter),
+ * Đọc 1–6 ảnh của một đơn (Grab / đơn hàng nhóm / hoá đơn giấy) bằng AI (Gemini, dự phòng OpenRouter),
  * xoay vòng các key admin đã nhập: key hết lượt / sai thì ghi nhận rồi thử key kế tiếp. Có `onProgress` để hiện dần từng món.
  *
  * Không bao giờ ném lỗi: đọc hỏng thì trả `ok: false` kèm lý do, để hoá đơn nháp vẫn được tạo

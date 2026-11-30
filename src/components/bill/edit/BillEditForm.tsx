@@ -37,11 +37,13 @@ function toFormValues(bill: IBillDetail): BillFormValues {
     splitMode: bill.splitMode,
     printedTotal: bill.printedTotal,
     participantIds: bill.participantIds.filter((id) => memberIds.has(id)),
-    items: bill.items.map(({ name, quantity, unitPrice, amount, portions, personName, eaters }) => ({
+    items: bill.items.map(({ name, quantity, unitPrice, amount, listPrice, salePrice, portions, personName, eaters }) => ({
       name,
       quantity,
       unitPrice,
       amount,
+      listPrice,
+      salePrice,
       portions,
       personName,
       eaters: eaters.filter((e) => memberIds.has(e.userId)),

@@ -8,6 +8,7 @@ import { showSuccess } from "@/client/api";
 import { useShareAction } from "@/client/payments/payments.api";
 import type { IToReceive } from "@/client/payments/payments.type";
 import { UserAvatar } from "@/components/avatar/UserAvatar";
+import { Flash } from "@/components/Flash";
 import { formatDate } from "@/lib/date";
 import { formatVnd, sum } from "@/lib/money";
 import { ShareStatusBadge } from "../bill/StatusBadge";
@@ -69,57 +70,59 @@ export function ToReceiveList({ items }: { items: IToReceive[] }) {
               {person.items.map((item) => (
                 <Fragment key={item.shareId}>
                   <Divider color="var(--app-border)" my={8} />
-                  <Group justify="space-between" wrap="nowrap" gap="sm" align="flex-start">
-                    <Box
-                      component={Link}
-                      href={`/bills/${item.billId}`}
-                      aria-label={`Mở hoá đơn ${item.billTitle}`}
-                      style={{ display: "flex", gap: 8, alignItems: "flex-start", minWidth: 0, flex: 1, color: "inherit", textDecoration: "none" }}
-                    >
-                      <IconReceipt size={18} style={{ flex: "none", marginTop: 2, color: "var(--mantine-color-dimmed)" }} />
-                      <div style={{ minWidth: 0 }}>
-                        <Group gap={2} wrap="nowrap">
-                          <Text size="sm" fw={600} lineClamp={1}>
-                            {item.billTitle}
+                  <Flash value={`${item.status}:${item.amount}:${item.claimAmount}`} style={{ padding: "4px 6px", margin: "-4px -6px" }}>
+                    <Group justify="space-between" wrap="nowrap" gap="sm" align="flex-start">
+                      <Box
+                        component={Link}
+                        href={`/bills/${item.billId}`}
+                        aria-label={`Mở hoá đơn ${item.billTitle}`}
+                        style={{ display: "flex", gap: 8, alignItems: "flex-start", minWidth: 0, flex: 1, color: "inherit", textDecoration: "none" }}
+                      >
+                        <IconReceipt size={18} style={{ flex: "none", marginTop: 2, color: "var(--mantine-color-dimmed)" }} />
+                        <div style={{ minWidth: 0 }}>
+                          <Group gap={2} wrap="nowrap">
+                            <Text size="sm" fw={600} lineClamp={1}>
+                              {item.billTitle}
+                            </Text>
+                            <IconChevronRight size={14} style={{ flex: "none", color: "var(--mantine-color-dimmed)" }} />
+                          </Group>
+                          <Text size="xs" c="dimmed">
+                            {formatDate(item.billDate)}
                           </Text>
-                          <IconChevronRight size={14} style={{ flex: "none", color: "var(--mantine-color-dimmed)" }} />
-                        </Group>
-                        <Text size="xs" c="dimmed">
-                          {formatDate(item.billDate)}
+                        </div>
+                      </Box>
+                      {many && (
+                        <Text size="sm" fw={700} className="tabular-nums" style={{ whiteSpace: "nowrap" }}>
+                          {formatVnd(item.amount)}
                         </Text>
-                      </div>
-                    </Box>
-                    {many && (
-                      <Text size="sm" fw={700} className="tabular-nums" style={{ whiteSpace: "nowrap" }}>
-                        {formatVnd(item.amount)}
+                      )}
+                    </Group>
+                    {item.status === "CLAIMED" && item.claimAmount !== null && item.claimAmount !== item.amount && (
+                      <Text size="xs" c="orange.8" className="tabular-nums" mt={4} ml={26}>
+                        Báo đã chuyển {formatVnd(item.claimAmount)}
                       </Text>
                     )}
-                  </Group>
-                  {item.status === "CLAIMED" && item.claimAmount !== null && item.claimAmount !== item.amount && (
-                    <Text size="xs" c="orange.8" className="tabular-nums" mt={4} ml={26}>
-                      Báo đã chuyển {formatVnd(item.claimAmount)}
-                    </Text>
-                  )}
-                  <Group justify="space-between" mt={6} ml={26} gap={6}>
-                    <ShareStatusBadge status={item.status} />
-                    <Group gap={6} wrap="nowrap" style={{ marginLeft: "auto" }}>
-                      {item.status === "CLAIMED" && (
-                        <Button component={Link} href={`/bills/${item.billId}`} size="xs" variant="subtle">
-                          Xem bill CK
+                    <Group justify="space-between" mt={6} ml={26} gap={6}>
+                      <ShareStatusBadge status={item.status} />
+                      <Group gap={6} wrap="nowrap" style={{ marginLeft: "auto" }}>
+                        {item.status === "CLAIMED" && (
+                          <Button component={Link} href={`/bills/${item.billId}`} size="xs" variant="subtle">
+                            Xem bill CK
+                          </Button>
+                        )}
+                        <Button
+                          size="xs"
+                          variant={item.status === "CLAIMED" ? "filled" : "light"}
+                          color="teal"
+                          leftSection={<IconCheck size={16} />}
+                          loading={action.isPending && action.variables?.id === item.shareId}
+                          onClick={() => action.mutate({ id: item.shareId, action: "confirm" })}
+                        >
+                          Đã nhận
                         </Button>
-                      )}
-                      <Button
-                        size="xs"
-                        variant={item.status === "CLAIMED" ? "filled" : "light"}
-                        color="teal"
-                        leftSection={<IconCheck size={16} />}
-                        loading={action.isPending && action.variables?.id === item.shareId}
-                        onClick={() => action.mutate({ id: item.shareId, action: "confirm" })}
-                      >
-                        Đã nhận
-                      </Button>
+                      </Group>
                     </Group>
-                  </Group>
+                  </Flash>
                 </Fragment>
               ))}
             </Stack>

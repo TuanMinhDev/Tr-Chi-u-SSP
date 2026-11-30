@@ -15,5 +15,13 @@ export const historyQuerySchema = z.object({
 
 export type HistoryQuery = z.output<typeof historyQuerySchema>;
 
-/** GET /api/history/summary?userId= */
+/** GET /api/history/summary?userId= (cũng dùng cho /api/history/drinks/summary) */
 export const historySummarySchema = z.object({ userId });
+
+/** GET /api/history/drinks?userId=&before=2026-11-20 — `before`: các ngày trên hoá đơn trước ngày này (trang sau) */
+export const drinkHistoryQuerySchema = z.object({
+  userId: userId.optional(),
+  before: z.iso.date({ error: "Ngày không hợp lệ" }).optional(),
+});
+
+export type DrinkHistoryQuery = z.output<typeof drinkHistoryQuerySchema>;

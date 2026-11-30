@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
+import { IMAGE_KEEP_DAYS } from "@/lib/constants";
 import { cloudinaryConfig, cloudinaryDestroy, cloudinaryDownload, cloudinaryUpload } from "../cloudinary";
 import { config } from "../config";
 import { badRequest, HttpError } from "../http";
@@ -91,10 +92,16 @@ export async function deleteImages(paths: (string | null)[]) {
   );
 }
 
+/**
+ * Ảnh sau mỗi link (hoá đơn theo thứ tự, ảnh xe / ảnh bill theo id) không bao giờ đổi, chỉ bị xoá sau IMAGE_KEEP_DAYS ngày
+ * → cho trình duyệt giữ suốt thời gian đó, đỡ tải lại (đỡ tốn băng thông Vercel + Cloudinary gói free).
+ */
+const IMAGE_CACHE = `private, max-age=${IMAGE_KEEP_DAYS * 24 * 60 * 60}, immutable`;
+
 /** Trả ảnh JPEG cho trình duyệt (chỉ người có quyền mới gọi tới đây) */
 export function imageResponse(image: Buffer): Response {
   return new Response(new Uint8Array(image), {
-    headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400" },
+    headers: { "Content-Type": "image/jpeg", "Cache-Control": IMAGE_CACHE },
   });
 }
 

@@ -127,11 +127,11 @@ Không có thanh tab dưới. Đầu trang: "<" + "Hoá đơn mới".
 - Ô chọn "Phòng": icon nhóm người, đang chọn "Phòng Kỹ thuật"
 - **Vùng chọn ảnh lớn** (thẻ viền nét đứt nâu nhạt, cao ~240px, nền nâu rất nhạt):
   icon quét ảnh 72px trong ô vuông bo tròn nâu · "Chọn ảnh đơn Grab" (to, đậm) ·
-  dòng xám "Đơn thường hoặc đơn hàng nhóm (đơn dài chọn tối đa 3 ảnh). AI đọc ai · món gì · bao nhiêu tiền."
+  dòng xám "Đơn thường hoặc đơn hàng nhóm (đơn dài chọn tối đa 6 ảnh). AI đọc ai · món gì · bao nhiêu tiền."
 - Hai nút phụ chia đôi: icon máy ảnh "Hoá đơn giấy" · icon bút "Nhập tay"
 - Thẻ mẹo nền nâu nhạt: icon bóng đèn "Mẹo chụp để AI đọc chuẩn", 3 gạch đầu dòng xám:
   - "Đơn hàng nhóm: chụp màn hình danh sách từng người + Tổng cộng"
-  - "Đơn dài thì cuộn và chụp thêm, chọn cùng lúc 2–3 ảnh"
+  - "Đơn dài thì cuộn và chụp thêm, chọn cùng lúc nhiều ảnh (tối đa 6)"
   - "Hoá đơn giấy: chụp thẳng, đủ sáng, thấy rõ dòng tổng"
 
 **Trạng thái trống:** icon nhóm người, "Bạn chưa ở phòng nào", "Nhờ admin thêm bạn vào phòng uống trà của nhóm."
@@ -159,7 +159,7 @@ riêng "Vy Vy" có dòng cam "Chưa ghép được — chọn ở bước sau". 
 ### 7. Chia hoá đơn ⭐ (màn sửa trước khi gửi)
 Không có thanh tab dưới. Màn dài, cuộn. **Thanh nút cố định ở đáy.**
 - Đầu trang: "<" · "Chia hoá đơn" · dòng phụ "Phòng Kỹ thuật" · bên phải icon thùng rác đỏ (xoá nháp)
-- **Thẻ thông tin:** dải ảnh hoá đơn nhỏ (1–3 ảnh, cao 88px) · ô "Tên quán" (icon cửa hàng) "Trà Sữa Nhà Mây" ·
+- **Thẻ thông tin:** dải ảnh hoá đơn nhỏ (1–6 ảnh, hiện tối đa 4, ảnh thứ 4 phủ "+N", cao 88px) · ô "Tên quán" (icon cửa hàng) "Trà Sữa Nhà Mây" ·
   2 ô cạnh nhau: "Ngày" 27/11/2026 · "Tổng trên hoá đơn" 285.000đ (chú thích "Để đối chiếu")
 - **Thẻ "Ai tham gia? (5)"** · link bên phải "Chọn tất cả" · các chip tên: Minh ✓, Lan ✓, Hùng ✓, Thảo ✓, Vy ✓, Long, Dũng (2 người cuối chưa chọn) ·
   ô chọn "Ai đã trả tiền cho quán?" đang là "Lan"

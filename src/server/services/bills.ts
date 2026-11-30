@@ -1,6 +1,6 @@
 import "server-only";
 import { after } from "next/server";
-import { IMAGE_KEEP_DAYS } from "@/lib/constants";
+import { IMAGE_KEEP_DAYS, MAX_BILL_IMAGES } from "@/lib/constants";
 import type { Prisma, User } from "@prisma/client";
 import { formatDate, isoDateToDate, todayVn } from "@/lib/date";
 import { badRequest, conflict, forbidden, notFound } from "../http";
@@ -13,8 +13,6 @@ import { billDetailInclude, billListInclude, canViewBill, toBillDetail, toBillSu
 import { deleteImages, prepareImage, readImage, saveImage } from "./images";
 import { notify } from "./notifications";
 import { assertCanCreateBillIn } from "./rooms";
-
-export const MAX_BILL_IMAGES = 3;
 
 const defaultTitle = () => `Trà chiều ${formatDate(todayVn()).slice(0, 5)}`;
 
@@ -33,7 +31,7 @@ export async function getBillDetail(viewer: User, id: number) {
 
 export type PreparedScan = Awaited<ReturnType<typeof prepareBillScan>>;
 
-/** Bước 1 (trước khi stream): kiểm tra phòng, nén + lưu 1–3 ảnh. Lỗi ở đây trả JSON 400 bình thường. */
+/** Bước 1 (trước khi stream): kiểm tra phòng, nén + lưu 1–MAX_BILL_IMAGES (6) ảnh. Lỗi ở đây trả JSON 400 bình thường. */
 export async function prepareBillScan(user: User, roomId: number, files: File[]) {
   if (files.length === 0) throw badRequest("Chưa có ảnh hoá đơn");
   if (files.length > MAX_BILL_IMAGES) throw badRequest(`Tối đa ${MAX_BILL_IMAGES} ảnh cho một hoá đơn`);
@@ -92,7 +90,15 @@ export async function finishBillScan(user: User, prep: PreparedScan, onProgress:
     scanError: scan.ok ? null : scan.error,
     isGroupOrder: read?.isGroupOrder ?? false,
     total: read?.total ?? 0,
-    items: items.map((i) => ({ name: i.name, personName: i.personName, quantity: i.quantity, amount: i.amount, member: nameOf(i.memberId) })),
+    items: items.map((i) => ({
+      name: i.name,
+      personName: i.personName,
+      quantity: i.quantity,
+      amount: i.amount,
+      listPrice: i.listPrice,
+      salePrice: i.salePrice,
+      member: nameOf(i.memberId),
+    })),
   };
 }
 

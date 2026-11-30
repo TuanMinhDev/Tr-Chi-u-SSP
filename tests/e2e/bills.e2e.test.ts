@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { MAX_BILL_IMAGES } from "@/lib/constants";
 import {
   adminClient,
   billPayload,
@@ -72,7 +73,8 @@ describe("UC13 Tạo hoá đơn", () => {
         total: 90000,
         items: [
           { person: `Anh Lê ${tag}`, name: "", quantity: 1, unitPrice: 50000, amount: 50000, portions: 1 },
-          { person: `Bình ${tag}`, name: "Trà đào", quantity: 1, unitPrice: 40000, amount: 40000, portions: 1 },
+          // Giá gạch 54.000 → giá nhỏ 49.400; Grab chia sẵn (gồm ship + ưu đãi) 40.000
+          { person: `Bình ${tag} (Trưởng nhóm)`, name: "Trà đào", quantity: 1, listPrice: 54000, salePrice: 49400, unitPrice: 40000, amount: 40000, portions: 1 },
         ],
         extras: [],
       },
@@ -83,6 +85,10 @@ describe("UC13 Tạo hoá đơn", () => {
     const bill = (await a.client.get(`/bills/${r.done.billId}`)).data;
     expect(bill.imageCount).toBe(2);
     expect(bill.items.map((i: { eaters: { userId: number }[] }) => i.eaters[0]?.userId)).toEqual([a.id, b.id]);
+    expect(bill.items.map((i: { personName: string; listPrice: number; salePrice: number; amount: number }) => [i.personName, i.listPrice, i.salePrice, i.amount])).toEqual([
+      [`Anh Lê ${tag}`, 0, 0, 50000],
+      [`Bình ${tag}`, 54000, 49400, 40000],
+    ]);
     expect(bill.participantIds).toEqual(expect.arrayContaining([a.id, b.id]));
     await setGemini();
   });
@@ -95,9 +101,10 @@ describe("UC13 Tạo hoá đơn", () => {
     await useAiKeys(admin, [OK_KEY]);
   });
 
-  it("TC13.5 quá 3 ảnh hoặc không có ảnh → 400", async () => {
+  it("TC13.5 đủ 6 ảnh → nhận; quá 6 ảnh hoặc không có ảnh → 400", async () => {
     const img = await pngImage();
-    expect((await scan(a.client, room.id, [img, img, img, img])).status).toBe(400);
+    expect((await scan(a.client, room.id, Array(MAX_BILL_IMAGES).fill(img))).done.billId).toBeGreaterThan(0);
+    expect((await scan(a.client, room.id, Array(MAX_BILL_IMAGES + 1).fill(img))).status).toBe(400);
     expect((await scan(a.client, room.id, [])).status).toBe(400);
   });
 

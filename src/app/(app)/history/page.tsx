@@ -3,7 +3,7 @@ import { isValidIsoDate } from "@/lib/date";
 
 export const metadata = { title: "Lịch sử" };
 
-/** /history?user=12&kind=scan|pay&until=2026-11-20 */
+/** /history?user=12&kind=scan|pay|drinks&until=2026-11-20 */
 export default async function HistoryPage({
   searchParams,
 }: {
@@ -15,7 +15,7 @@ export default async function HistoryPage({
     <HistoryScreen
       initial={{
         userId: Number.isSafeInteger(userId) && userId > 0 ? userId : null,
-        kind: kind === "scan" || kind === "pay" ? kind : "all",
+        kind: kind === "scan" || kind === "pay" || kind === "drinks" ? kind : "all",
         until: until && isValidIsoDate(until) ? until : null,
       }}
     />

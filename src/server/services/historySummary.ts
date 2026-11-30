@@ -8,7 +8,7 @@ const OPEN = ["PENDING", "CLAIMED", "DISPUTED"] as const;
 const personSelect = { id: true, displayName: true, fullName: true } as const;
 
 /** Có chung phòng với người xem (admin xem được mọi người) */
-function sharesRoomWith(viewer: User): Prisma.UserWhereInput {
+export function sharesRoomWith(viewer: User): Prisma.UserWhereInput {
   if (viewer.role === "ADMIN") return {};
   return { OR: [{ id: viewer.id }, { rooms: { some: { room: { members: { some: { userId: viewer.id } } } } } }] };
 }

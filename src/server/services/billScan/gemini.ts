@@ -37,7 +37,7 @@ function deadline() {
 }
 
 /**
- * Gửi 1–3 ảnh (JPEG) của cùng một đơn cho Gemini bằng 1 key, nhận kết quả dạng stream:
+ * Gửi 1–6 ảnh (JPEG) của cùng một đơn cho Gemini bằng 1 key, nhận kết quả dạng stream:
  * mỗi đoạn chữ mới gọi `onText(toànBộChữĐãNhận)` để app hiện dần từng món. Trả JSON thô cuối cùng.
  */
 export async function streamWithGemini(

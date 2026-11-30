@@ -2,7 +2,7 @@
 
 /**
  * Thu nhỏ ảnh NGAY TRÊN ĐIỆN THOẠI trước khi gửi lên server.
- * Vercel chỉ nhận mỗi lần gửi tối đa 4,5 MB, ảnh camera điện thoại thường 3–8 MB (chụp hoá đơn gửi tới 3 ảnh).
+ * Vercel chỉ nhận mỗi lần gửi tối đa 4,5 MB, ảnh camera điện thoại thường 3–8 MB (chụp hoá đơn gửi tới 6 ảnh).
  * Giống server: giữ tỉ lệ, cạnh dài tối đa 2048px, JPEG — đủ nét cho AI đọc chữ.
  * Không đọc được (vd HEIC trên máy tính) thì gửi nguyên ảnh, để server báo lỗi như cũ.
  */
@@ -41,9 +41,22 @@ export function compressImage(file: File): Promise<File> {
   return shrink(file, MAX_SIDE, 0.85);
 }
 
-/** Thu nhỏ nhiều ảnh gửi chung 1 lần; tổng vẫn quá lớn thì nén mạnh thêm một nấc */
+/**
+ * Các nấc nén khi gửi nhiều ảnh, nhẹ dần. Nấc cuối (1280px) để 6 ảnh camera vẫn lọt 4,5 MB;
+ * ảnh chụp màn hình Grab 1280px vẫn đủ nét cho AI đọc chữ.
+ */
+const STEPS = [
+  { maxSide: MAX_SIDE, quality: 0.85 },
+  { maxSide: 1600, quality: 0.72 },
+  { maxSide: 1280, quality: 0.6 },
+];
+
+/** Thu nhỏ nhiều ảnh gửi chung 1 lần; tổng vẫn quá lớn thì nén mạnh thêm từng nấc */
 export async function compressImages(files: File[]): Promise<File[]> {
-  const first = await Promise.all(files.map((f) => shrink(f, MAX_SIDE, 0.85)));
-  if (first.reduce((t, f) => t + f.size, 0) <= BUDGET_BYTES) return first;
-  return Promise.all(files.map((f) => shrink(f, 1600, 0.72)));
+  let out = files;
+  for (const { maxSide, quality } of STEPS) {
+    out = await Promise.all(files.map((f) => shrink(f, maxSide, quality)));
+    if (out.reduce((t, f) => t + f.size, 0) <= BUDGET_BYTES) break;
+  }
+  return out;
 }

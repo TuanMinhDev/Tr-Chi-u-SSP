@@ -11,6 +11,10 @@ const itemSchema = z.object({
   quantity: z.number().int().min(1, "Số lượng tối thiểu 1").max(999),
   unitPrice: money,
   amount: money,
+  /** Giá gạch cả dòng trên đơn (0 = không có) — chỉ để hiện, không dùng để chia */
+  listPrice: money.default(0),
+  /** Giá món thực (giá nhỏ) cả dòng, trước ship / ưu đãi chung (0 = không rõ) — chỉ để hiện */
+  salePrice: money.default(0),
   /** Số phần chia được: "Combo 2 ly" = 2 */
   portions: portions.default(1),
   /** Tên người trên đơn hàng nhóm Grab (để nhắc ghép với thành viên) */

@@ -11,12 +11,14 @@ const itemJsonSchema = {
     person: { type: "string", description: "Tên người trên đơn hàng nhóm, \"\" nếu không phải đơn nhóm" },
     name: { type: "string", description: "Tên món, \"\" nếu đơn nhóm không hiện tên món" },
     quantity: { type: "number" },
+    listPrice: { type: "number", description: "Giá gốc bị gạch ngang cả dòng, 0 nếu không có" },
+    salePrice: { type: "number", description: "Giá thật (giá nhỏ, không gạch) cả dòng, 0 nếu không thấy" },
     unitPrice: { type: "number" },
-    amount: { type: "number" },
+    amount: { type: "number", description: "Tiền phải trả của dòng — tính theo giá thật, không theo giá gạch" },
     portions: { type: "number", description: "Số ly / cốc / suất trong dòng (combo 2 ly = 2)" },
   },
-  required: ["person", "name", "quantity", "unitPrice", "amount", "portions"],
-  propertyOrdering: ["person", "name", "quantity", "unitPrice", "amount", "portions"],
+  required: ["person", "name", "quantity", "listPrice", "salePrice", "unitPrice", "amount", "portions"],
+  propertyOrdering: ["person", "name", "quantity", "listPrice", "salePrice", "unitPrice", "amount", "portions"],
 };
 
 /**
@@ -50,6 +52,8 @@ export const rawItemSchema = z.object({
   person: z.string().catch(""),
   name: z.string().catch(""),
   quantity: z.number().catch(1),
+  listPrice: z.number().catch(0),
+  salePrice: z.number().catch(0),
   unitPrice: z.number().catch(0),
   amount: z.number().catch(0),
   portions: z.number().catch(0),
@@ -69,7 +73,12 @@ export interface ScannedItem {
   personName: string | null;
   quantity: number;
   unitPrice: number;
+  /** Tiền dùng để chia (đơn nhóm: số Grab ghi trên thẻ người đó, đã gồm ship + ưu đãi) */
   amount: number;
+  /** Giá gạch cả dòng (0 = không có) — chỉ để hiện */
+  listPrice: number;
+  /** Giá thật (giá nhỏ) cả dòng, trước ship / ưu đãi chung (0 = không rõ) — chỉ để hiện */
+  salePrice: number;
   portions: number;
 }
 
@@ -83,16 +92,66 @@ export interface ScannedBill {
 
 const int = (n: number) => Math.round(Number.isFinite(n) ? n : 0);
 
-/** Chuẩn hoá 1 dòng: số nguyên đồng, tự tính thành tiền / đơn giá thiếu, đơn nhóm không tên món → "Phần của …" */
+/**
+ * Chuẩn hoá 1 dòng: số nguyên đồng, tự tính thành tiền / đơn giá thiếu, đơn nhóm không tên món → "Phần của …".
+ * Luôn tính theo GIÁ NHỎ: AI lỡ lấy giá gạch làm tiền (hoặc đảo hai giá) thì tự đổi lại.
+ */
 export function normalizeItem(raw: z.infer<typeof rawItemSchema>): ScannedItem {
   const quantity = Math.min(999, Math.max(1, int(raw.quantity)));
   let amount = Math.max(0, int(raw.amount));
   let unitPrice = Math.max(0, int(raw.unitPrice));
   if (amount === 0 && unitPrice > 0) amount = unitPrice * quantity;
-  if (unitPrice === 0 && amount > 0) unitPrice = Math.round(amount / quantity);
-  const personName = raw.person.trim().slice(0, 100) || null;
+  const personName = cleanPerson(raw.person) || null;
+  const prices = personName
+    ? groupPrices(amount, Math.max(0, int(raw.listPrice)), Math.max(0, int(raw.salePrice)))
+    : itemPrices(amount, Math.max(0, int(raw.listPrice)), quantity);
+  amount = prices.amount;
+  if (personName || unitPrice === 0 || prices.swapped) unitPrice = Math.round(amount / quantity);
   const name = raw.name.trim().slice(0, 150) || (personName ? `Phần của ${personName}` : "Món không rõ tên");
-  return { name, personName, quantity, unitPrice, amount, portions: Math.min(99, Math.max(1, int(raw.portions) || quantity)) };
+  return {
+    name,
+    personName,
+    quantity,
+    unitPrice,
+    amount,
+    listPrice: prices.listPrice,
+    salePrice: prices.salePrice,
+    portions: Math.min(99, Math.max(1, int(raw.portions) || quantity)),
+  };
+}
+
+/** "Phạm Thành Công(Trưởng nhóm)" → "Phạm Thành Công" */
+function cleanPerson(person: string): string {
+  return person.replace(/\(\s*trưởng nhóm\s*\)?/giu, "").replace(/\s+/g, " ").trim().slice(0, 100);
+}
+
+/**
+ * Đơn thường: tiền = giá thật cả dòng. Giá gạch phải lớn hơn; nhỏ hơn tức là AI đảo hai giá (1 món) hoặc
+ * ghi giá gạch của 1 phần (nhiều món) → sửa lại; không đoán được thì bỏ giá gạch.
+ */
+function itemPrices(amount: number, listPrice: number, quantity: number) {
+  let swapped = false;
+  if (listPrice > 0 && listPrice < amount) {
+    if (quantity === 1) {
+      [amount, listPrice] = [listPrice, amount];
+      swapped = true;
+    } else {
+      listPrice = listPrice * quantity > amount ? listPrice * quantity : 0;
+    }
+  }
+  if (listPrice <= amount) listPrice = 0;
+  return { amount, listPrice, salePrice: amount, swapped };
+}
+
+/**
+ * Đơn nhóm: tiền = số trên thẻ người đó (không thấy thì = giá thật). Giá gạch luôn lớn hơn giá thật — ngược
+ * thì đảo lại; AI lấy đúng giá gạch làm tiền thì đổi sang giá thật.
+ */
+function groupPrices(amount: number, listPrice: number, salePrice: number) {
+  if (listPrice > 0 && salePrice > listPrice) [listPrice, salePrice] = [salePrice, listPrice];
+  if (listPrice <= salePrice) listPrice = 0;
+  if (salePrice > 0 && (amount === 0 || (listPrice > 0 && amount === listPrice))) amount = salePrice;
+  return { amount, listPrice, salePrice, swapped: false };
 }
 
 /**
@@ -111,7 +170,13 @@ export function normalizeScan(raw: unknown): ScannedBill {
   // Nhiều quán in giá theo nghìn đồng ("45" = 45.000đ): hoá đơn trà dưới 1.000đ là vô lý → nhân 1.000
   const biggest = Math.max(total, ...items.map((i) => i.amount));
   if (biggest > 0 && biggest < 1000) {
-    items = items.map((i) => ({ ...i, unitPrice: i.unitPrice * 1000, amount: i.amount * 1000 }));
+    items = items.map((i) => ({
+      ...i,
+      unitPrice: i.unitPrice * 1000,
+      amount: i.amount * 1000,
+      listPrice: i.listPrice * 1000,
+      salePrice: i.salePrice * 1000,
+    }));
     extras = extras.map((a) => a * 1000);
     total *= 1000;
   }
@@ -120,7 +185,8 @@ export function normalizeScan(raw: unknown): ScannedBill {
     storeName: r.storeName.trim().slice(0, 150) || null,
     billDate: isValidIsoDate(r.billDate.trim()) ? r.billDate.trim() : null,
     isGroupOrder: r.isGroupOrder,
-    items: r.isGroupOrder ? items : foldExtrasIntoItems(items, extras),
+    // Đơn nhóm có thẻ tiền từng người thì phí / ưu đãi đã nằm trong đó; chỉ có màn chi tiết món mới chia phí vào
+    items: r.isGroupOrder && items.some((i) => i.amount !== i.salePrice) ? items : foldExtrasIntoItems(items, extras),
     total,
   };
 }

@@ -1,17 +1,18 @@
 "use client";
 
-import { Button, Stack, Text } from "@mantine/core";
+import { Stack } from "@mantine/core";
 import { IconHistory } from "@tabler/icons-react";
 import { useGetHistory } from "@/client/history/history.api";
-import type { HistoryFilter } from "@/client/history/history.type";
+import type { ActivityFilter } from "@/client/history/history.type";
 import { todayVn } from "@/lib/date";
 import { groupByDay } from "@/lib/history";
 import { EmptyState } from "../EmptyState";
 import { CardSkeleton, QueryState } from "../QueryState";
 import { HistoryDay } from "./HistoryDay";
+import { LoadOlder } from "./LoadOlder";
 
 /** Danh sách hoạt động gom theo ngày, bấm "Xem cũ hơn" để lùi thêm 7 ngày có hoạt động */
-export function HistoryFeed({ filter, meId }: { filter: HistoryFilter; meId: number }) {
+export function HistoryFeed({ filter, meId }: { filter: ActivityFilter; meId: number }) {
   const history = useGetHistory(filter);
   const today = todayVn();
 
@@ -33,15 +34,7 @@ export function HistoryFeed({ filter, meId }: { filter: HistoryFilter; meId: num
             {groupByDay(entries).map((group) => (
               <HistoryDay key={group.day} day={group.day} today={today} entries={group.entries} meId={meId} />
             ))}
-            {history.hasNextPage ? (
-              <Button variant="light" loading={history.isFetchingNextPage} onClick={() => history.fetchNextPage()}>
-                Xem cũ hơn
-              </Button>
-            ) : (
-              <Text size="xs" c="dimmed" ta="center">
-                Đã hết lịch sử
-              </Text>
-            )}
+            <LoadOlder hasMore={history.hasNextPage} loading={history.isFetchingNextPage} onLoad={() => history.fetchNextPage()} />
           </Stack>
         )
       }

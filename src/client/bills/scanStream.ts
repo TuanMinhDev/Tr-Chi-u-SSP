@@ -14,6 +14,9 @@ export interface ScanLine {
   personName: string | null;
   quantity: number;
   amount: number;
+  /** Giá gạch / giá nhỏ trên đơn (0 = không có) — chỉ để hiện */
+  listPrice: number;
+  salePrice: number;
   member?: string | null;
 }
 
@@ -52,7 +55,7 @@ function reducer(state: ScanState, action: Action): ScanState {
 }
 
 /**
- * Gửi 1–3 ảnh cho AI đọc và nhận kết quả dạng stream (NDJSON): món nào đọc xong hiện ngay,
+ * Gửi 1–6 ảnh cho AI đọc và nhận kết quả dạng stream (NDJSON): món nào đọc xong hiện ngay,
  * kèm "Đã nhận ra 3/5 món". Xong thì có `result.billId` để mở màn kiểm tra & sửa.
  */
 export function useScanStream() {

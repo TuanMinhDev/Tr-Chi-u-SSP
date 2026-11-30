@@ -14,12 +14,14 @@ const itemSchema = z.object({
   quantity: z.number().int().min(1, "Tối thiểu 1").max(999),
   unitPrice: z.number().int().min(0),
   amount: z.number().int().min(0, "Không được âm"),
+  listPrice: z.number().int().min(0),
+  salePrice: z.number().int().min(0),
   portions: z.number().int().min(1, "Tối thiểu 1").max(99, "Tối đa 99"),
 });
 
 export type ItemDraft = z.infer<typeof itemSchema>;
 
-const EMPTY: ItemDraft = { name: "", quantity: 1, unitPrice: 0, amount: 0, portions: 1 };
+const EMPTY: ItemDraft = { name: "", quantity: 1, unitPrice: 0, amount: 0, listPrice: 0, salePrice: 0, portions: 1 };
 
 interface Props {
   opened: boolean;
@@ -75,6 +77,13 @@ function ItemForm({ item, onSave, onDelete }: Pick<Props, "item" | "onSave" | "o
           </SimpleGrid>
           <Text size="xs" c="dimmed" mt={-8}>
             Số phần dùng để chia cho từng người: combo 2 ly = 2 phần; combo 3 ly mà 2 người thì một người lấy 2 phần.
+          </Text>
+          <SimpleGrid cols={2} spacing="sm">
+            <Field type="money" name="salePrice" label="Giá món (giá nhỏ)" />
+            <Field type="money" name="listPrice" label="Giá gạch" />
+          </SimpleGrid>
+          <Text size="xs" c="dimmed" mt={-8}>
+            Giá trên đơn Grab, chỉ để mọi người xem (để 0 nếu không có). Tiền chia lấy ô Thành tiền.
           </Text>
           <Group gap="sm" grow>
             {onDelete && (

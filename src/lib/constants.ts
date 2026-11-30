@@ -12,3 +12,6 @@ export const TRANSFER_PREFIX = "TCSSP";
 
 /** Ảnh hoá đơn, ảnh hoá đơn xe, ảnh bill chuyển khoản tự xoá sau số ngày này (dữ liệu hoá đơn vẫn giữ) */
 export const IMAGE_KEEP_DAYS = 25;
+
+/** Số ảnh tối đa cho 1 hoá đơn (đơn Grab dài cuộn chụp nhiều ảnh) — dùng chung server + màn chọn ảnh */
+export const MAX_BILL_IMAGES = 6;

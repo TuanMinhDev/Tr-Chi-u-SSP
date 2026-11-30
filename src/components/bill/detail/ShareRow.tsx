@@ -6,6 +6,7 @@ import { useDisclosure } from "@mantine/hooks";
 import { IconCash, IconGavel } from "@tabler/icons-react";
 import type { IBillDetail, IBillShare } from "@/client/bills/bills.type";
 import type { ShareAction } from "@/client/payments/payments.type";
+import { useFlashOnChange } from "@/components/Flash";
 import { formatVnd } from "@/lib/money";
 import { ShareStatusBadge } from "../StatusBadge";
 import { ProofImage } from "./ProofImage";
@@ -23,6 +24,7 @@ interface Props {
 /** Một người: số tiền, đã trả, trạng thái + nút cho người trả quán / admin + lịch sử */
 export function ShareRow({ bill, share, busy, onAction, onReject, onResolve }: Props) {
   const [historyOpened, history] = useDisclosure(false);
+  const flashRef = useFlashOnChange<HTMLDivElement>(`${share.status}:${share.paidAmount}:${share.claimAmount}`);
   const isPayerShare = share.userId === bill.payer.id;
   const canReview = (bill.isPayer || bill.isAdmin) && bill.status !== "DRAFT" && !isPayerShare;
   const lastClaim =
@@ -31,7 +33,7 @@ export function ShareRow({ bill, share, busy, onAction, onReject, onResolve }: P
       : undefined;
 
   return (
-    <div style={{ padding: "10px 0" }}>
+    <div ref={flashRef} style={{ padding: "10px 8px", margin: "0 -8px", borderRadius: 10 }}>
       <Group justify="space-between" wrap="nowrap" align="flex-start">
         <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
           <UserAvatar userId={share.userId} name={share.displayName} size={36} />

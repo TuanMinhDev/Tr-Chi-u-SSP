@@ -7,6 +7,7 @@ import { useGetMe } from "@/client/auth/auth.api";
 import classes from "./AppLayout.module.css";
 import { BottomNav } from "./BottomNav";
 import { BrandMark } from "./BrandMark";
+import { LiveSync } from "./LiveSync";
 import { TopNav } from "./TopNav";
 
 /** Trang sửa hoá đơn có thanh nút dưới riêng → ẩn thanh tab để tập trung */
@@ -48,6 +49,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const focus = FOCUS_PAGES.test(pathname);
   return (
     <div className={classes.shell}>
+      <LiveSync />
       <TopNav me={me.data} />
       <main className={classes.main} data-focus={focus || undefined}>
         <Container size={720} px="md">

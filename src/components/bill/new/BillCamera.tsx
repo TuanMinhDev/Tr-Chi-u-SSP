@@ -5,12 +5,11 @@ import { notifications } from "@mantine/notifications";
 import { IconCamera, IconPencil, IconPhotoScan } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
 import { useCreateManualBill } from "@/client/bills/bills.api";
+import { MAX_BILL_IMAGES as MAX_IMAGES } from "@/lib/constants";
 import classes from "./BillCamera.module.css";
 import { rememberRoom } from "./lastRoom";
 
-export const MAX_IMAGES = 3;
-
-/** Chọn 1–3 ảnh chụp màn hình đơn Grab (cách hay dùng nhất), chụp hoá đơn giấy, hoặc nhập tay */
+/** Chọn 1–MAX_IMAGES (6) ảnh chụp màn hình đơn Grab (cách hay dùng nhất), chụp hoá đơn giấy, hoặc nhập tay */
 export function BillCamera({ roomId, onImages }: { roomId: number; onImages: (images: File[]) => void }) {
   const router = useRouter();
   const manual = useCreateManualBill({ onSuccess: ({ id }) => router.push(`/bills/${id}/edit`) });
@@ -34,7 +33,7 @@ export function BillCamera({ roomId, onImages }: { roomId: number; onImages: (im
               Chọn ảnh đơn Grab
             </Text>
             <Text size="sm" c="dimmed" ta="center" maw={320}>
-              Đơn thường hoặc đơn hàng nhóm (đơn dài chọn tối đa 3 ảnh). AI đọc ai · món gì · bao nhiêu tiền.
+              Đơn thường hoặc đơn hàng nhóm (đơn dài chọn tối đa {MAX_IMAGES} ảnh). AI đọc ai · món gì · bao nhiêu tiền.
             </Text>
           </UnstyledButton>
         )}

@@ -22,7 +22,7 @@ export function useGetNotifications() {
     queryKey: [GET_NOTIFICATIONS],
     queryFn: notificationsApis.list,
     select: (r) => r.data.data,
-    refetchInterval: 30_000,
+    // Không tự hỏi lại: LiveSync tải lại ngay khi có thông báo mới
   });
 }
 

@@ -132,15 +132,15 @@ Mỗi trường hợp test có mã `TCxx.y`. Test tự động nằm ở `tests/
 ## C. Tạo và chia hoá đơn
 
 ### UC13 · Tạo hoá đơn
-**Luồng chính**: chụp 1–3 ảnh đơn Grab / hoá đơn giấy → AI đọc dần từng dòng → hoá đơn nháp. Hoặc nhập tay.
+**Luồng chính**: chụp 1–6 ảnh đơn Grab / hoá đơn giấy → AI đọc dần từng dòng → hoá đơn nháp. Hoặc nhập tay.
 
 | Mã | Trường hợp | Kết quả đúng |
 |---|---|---|
 | TC13.1 | Nhập tay | Nháp; người tạo là người trả quán và có trong danh sách tham gia |
 | TC13.2 | Quét đơn thường | Có sự kiện tiến độ rồi `done`; nháp có tên quán, ngày, tổng in, các món |
-| TC13.3 | Quét đơn hàng nhóm Grab | Mỗi người một dòng; tên trên Grab tự ghép với thành viên, kể cả tên thật trùng chữ xưng hô ("Anh Lê" → Lê Văn Anh). Hai người giống hệt nhau thì không tự ghép, để người tạo chọn |
+| TC13.3 | Quét đơn hàng nhóm Grab | Mỗi người một dòng; tên trên Grab tự ghép với thành viên, kể cả tên thật trùng chữ xưng hô ("Anh Lê" → Lê Văn Anh), bỏ chữ "(Trưởng nhóm)". Hai người giống hệt nhau thì không tự ghép, để người tạo chọn. Có giá gạch → lưu giá gạch + giá nhỏ để hiện; tiền chia = số Grab chia sẵn trên thẻ người đó (không có thẻ thì = giá nhỏ) |
 | TC13.4 | AI lỗi / không có key | Vẫn tạo nháp kèm thông báo lỗi để nhập tay |
-| TC13.5 | Quá 3 ảnh / không có ảnh | 400 |
+| TC13.5 | Đủ 6 ảnh / quá 6 ảnh / không có ảnh | 6 ảnh → nháp; quá 6 hoặc không có → 400 |
 | TC13.6 | Người chưa ở phòng tạo hoá đơn | 404 |
 
 ### UC14 · Chia tiền
@@ -287,6 +287,20 @@ Mỗi trường hợp test có mã `TCxx.y`. Test tự động nằm ở `tests/
 |---|---|---|
 | TC28.2 | Đánh dấu một / tất cả đã đọc | Số chưa đọc giảm về 0 |
 
+### UC36 · Cập nhật trực tiếp: ai đã trả, xác nhận "Đã nhận"
+Không cần tải lại trang. Khi đang mở app, mỗi máy hỏi `GET /api/live` **2 giây một lần** (tab ẩn thì ngừng, mở lại hỏi ngay). API chỉ trả một dấu `stamp` và 3 thông báo mới nhất. `stamp` đổi khi có ai báo trả / được duyệt / bị từ chối / hoàn tiền / admin xử lý trong hoá đơn mình xem được, khi hoá đơn được gửi / sửa / xong / xoá, hoặc khi mình có thông báo mới. Lúc đó máy tải lại trang chủ, hoá đơn, phòng, lịch sử, thông báo.
+- **Người nợ báo đã trả** → máy người trả quán bật thông báo (bấm vào là mở hoá đơn), dòng của người đó nháy vàng và hiện nút "Đã nhận". Người cùng phòng đang xem hoá đơn thấy "Chờ duyệt" ngay.
+- **Người trả quán bấm "Đã nhận"** → máy người nợ bật thông báo xác nhận. Nếu đang mở hoá đơn thì thẻ "Phần của bạn" chuyển sang "Xong rồi!" kèm pháo giấy. Ở trang chủ, khoản đó biến khỏi "Bạn cần trả".
+- Danh sách "Mọi người" của hoá đơn đang thu có chấm xanh **Trực tiếp**. Mất mạng thì chấm chuyển đỏ "Mất kết nối, đang thử lại…".
+
+| Mã | Trường hợp | Kết quả đúng |
+|---|---|---|
+| TC36.1 | Không có gì mới / chưa đăng nhập | `stamp` giữ nguyên / 401 |
+| TC36.2 | Người nợ báo đã trả | Người trả quán: `stamp` đổi + thông báo mới. Người cùng phòng: `stamp` đổi, không có thông báo. Phòng khác: không đổi |
+| TC36.3 | Người trả quán bấm "Đã nhận" | Người nợ: `stamp` đổi + thông báo "đã nhận"; khoản Đã trả, hoá đơn Đã xong |
+| TC36.4 | Người trả quán bấm "Chưa nhận được" | Người nợ: `stamp` đổi + thông báo |
+| TC36.5 | Hoá đơn nháp / gửi hoá đơn | Nháp: người khác không đổi. Gửi: cả phòng đổi |
+
 ### UC29 · Admin quản lý thành viên
 | Mã | Trường hợp | Kết quả đúng |
 |---|---|---|
@@ -348,6 +362,17 @@ Chạy test này: đặt `CRON_SECRET` giống nhau cho **cả** app lẫn lện
 ### UC31 · Lịch sử
 | TC31.1 | Mở Lịch sử | Có hoạt động theo ngày, lọc được theo người |
 |---|---|---|
+
+### UC37 · Lịch sử uống (mục "Đã uống" trong Lịch sử)
+Mỗi ngày (theo ngày trên hoá đơn) ai uống / ăn món gì, mấy phần, phần tiền bao nhiêu — lấy từ hoá đơn đã gửi mà người xem thấy được. "Ai uống món nào" là người được chọn cho món đó lúc chia; món không chọn ai là **món chung** (chia đều). Dùng chung bộ lọc người / ngày của màn Lịch sử, mỗi trang 7 ngày. Chọn một người thì có thẻ tổng kết: số ngày, số phần, tổng tiền, 3 món hay uống nhất.
+
+| Mã | Trường hợp | Kết quả đúng |
+|---|---|---|
+| TC37.1 | Xem mọi người | Ngày mới trước; mỗi hoá đơn có từng người: món + số phần + phần tiền; món chung ghi riêng |
+| TC37.2 | Chọn một người | Chỉ hoá đơn có phần của người đó, chỉ dòng của người đó |
+| TC37.3 | Tổng kết một người | Số ngày, số phần, tổng tiền đúng; món trùng tên (khác hoa/thường) gộp làm một |
+| TC37.4 | Xem cũ hơn / ngày sai | `before` bỏ ngày đó trở về sau; ngày sai → 400 |
+| TC37.5 | Người ngoài phòng | Không thấy hoá đơn; xem tổng kết người khác → 404 |
 
 ### UC32 · Vòng quay ý kiến (theo phòng)
 Một vòng quay chung cho cả phòng (admin chọn phòng). Ai trong phòng cũng nhập ý kiến; mỗi ý kiến hiện kèm "Họ tên (biệt danh)" người nhập. Máy chủ chọn ý kiến trúng, mọi máy đang mở trang quay tới đúng ô đó. Trình duyệt hỏi máy chủ mỗi 1,5 giây nên ý kiến / lần quay của người khác hiện gần như ngay. Lịch sử ghi lần 1, lần 2… của vòng hôm nay và vài vòng trước. Sang ngày mới (giờ VN) hoặc có người bấm "Vòng mới" thì vòng cũ chuyển thành vòng trước. Giới hạn: 24 ý kiến mỗi vòng, 5 ý kiến mỗi người. Sau mỗi lần quay phải chờ 6 giây mới quay tiếp được, để máy khác kịp xem hết vòng quay. Phép tính góc quay có test logic: ô dừng dưới kim đúng là ô máy chủ chọn, luôn quay ít nhất 5 vòng.

@@ -199,6 +199,10 @@ model BillItem {
   unitPrice  Int      @default(0)
   /// Thành tiền của dòng (dùng số này để chia)
   amount     Int
+  /// Giá gốc bị gạch ngang trên đơn (cả dòng, trước khuyến mãi món) — chỉ để hiện. 0 = không có
+  listPrice  Int      @default(0)
+  /// Giá món thực (giá nhỏ, không gạch) cả dòng, trước phí ship / ưu đãi chung — chỉ để hiện. 0 = không rõ
+  salePrice  Int      @default(0)
   /// Số phần chia được (ly / cốc / suất): "Combo 2 ly" = 2, "3x Trà sữa" = 3
   portions   Int      @default(1)
   /// Tên người trên đơn hàng nhóm Grab (vd "Long Trần") — để ghép với thành viên phòng

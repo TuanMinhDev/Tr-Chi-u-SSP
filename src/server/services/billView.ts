@@ -136,6 +136,8 @@ export function toBillDetail(bill: BillDetailRow, viewer: User) {
       quantity: i.quantity,
       unitPrice: i.unitPrice,
       amount: i.amount,
+      listPrice: i.listPrice,
+      salePrice: i.salePrice,
       portions: i.portions,
       personName: i.personName,
       eaters: i.eaters.map((e) => ({ userId: e.userId, portions: e.portions })),

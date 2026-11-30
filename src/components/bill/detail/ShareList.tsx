@@ -4,17 +4,23 @@ import { Card, Divider, Group, Progress, Stack, Text } from "@mantine/core";
 import { Fragment, useState } from "react";
 import { showSuccess } from "@/client/api";
 import type { IBillDetail, IBillShare } from "@/client/bills/bills.type";
+import { useLiveOffline } from "@/client/live/live.api";
 import { useShareAction } from "@/client/payments/payments.api";
+import { LiveDot } from "@/components/LiveDot";
 import { RejectSheet } from "./RejectSheet";
 import { ResolveSheet } from "./ResolveSheet";
 import { ShareRow } from "./ShareRow";
 
-/** Ai trả bao nhiêu, đã trả chưa. Người trả quán duyệt ngay tại đây; admin xử lý khi có sai sót. */
+/**
+ * Ai trả bao nhiêu, đã trả chưa — tự cập nhật trực tiếp (ai báo trả / được duyệt là mọi máy thấy ngay).
+ * Người trả quán duyệt ngay tại đây; admin xử lý khi có sai sót.
+ */
 export function ShareList({ bill }: { bill: IBillDetail }) {
   const action = useShareAction({
     onSuccess: ({ action: a }) =>
       showSuccess(a === "refund" ? "Đã ghi nhận hoàn tiền" : a === "cash" ? "Đã ghi nhận tiền mặt" : "Đã xác nhận nhận tiền"),
   });
+  const offline = useLiveOffline();
   const [rejecting, setRejecting] = useState<IBillShare | null>(null);
   const [resolving, setResolving] = useState<IBillShare | null>(null);
 
@@ -25,7 +31,10 @@ export function ShareList({ bill }: { bill: IBillDetail }) {
     <Card>
       <Stack gap="sm">
         <Group justify="space-between">
-          <Text fw={700}>Mọi người</Text>
+          <Group gap="sm">
+            <Text fw={700}>Mọi người</Text>
+            {bill.status === "SENT" && <LiveDot offline={offline} />}
+          </Group>
           <Text size="sm" c="dimmed">
             {done}/{others.length} đã xong
           </Text>

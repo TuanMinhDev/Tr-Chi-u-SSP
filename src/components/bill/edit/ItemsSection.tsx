@@ -6,6 +6,7 @@ import { Fragment, useState } from "react";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import type { BillFormValues, IRoomMemberOfBill } from "@/client/bills/bills.type";
 import { DrinkIcon } from "@/components/drink/DrinkIcon";
+import { hasItemPrices, ItemPrices } from "@/components/bill/ItemPrices";
 import { formatVnd, sum } from "@/lib/money";
 import { EaterPicker } from "./EaterPicker";
 import { ItemDrawer, type ItemDraft } from "./ItemDrawer";
@@ -61,6 +62,8 @@ export function ItemsSection({ members }: { members: IRoomMemberOfBill[] }) {
           {fields.map((field, index) => {
             const item = items[index] ?? field;
             const portions = item.portions ?? 1;
+            const prices = { listPrice: item.listPrice ?? 0, salePrice: item.salePrice ?? 0, amount: item.amount ?? 0 };
+            const showPrices = hasItemPrices(prices);
             const unmatched = splitMode === "ITEMS" && item.personName && (item.eaters ?? []).length === 0;
             return (
               <Fragment key={field.id}>
@@ -77,11 +80,16 @@ export function ItemsSection({ members }: { members: IRoomMemberOfBill[] }) {
                         )}
                         <Text fw={600} lineClamp={2}>
                           {item.name}
+                          {showPrices && item.quantity > 1 && <Text span c="dimmed" fw={500}> × {item.quantity}</Text>}
                         </Text>
                         <Group gap={6}>
-                          <Text size="xs" c="dimmed" className="tabular-nums">
-                            {item.quantity} × {formatVnd(item.unitPrice ?? 0)}
-                          </Text>
+                          {showPrices ? (
+                            <ItemPrices {...prices} />
+                          ) : (
+                            <Text size="xs" c="dimmed" className="tabular-nums">
+                              {item.quantity} × {formatVnd(item.unitPrice ?? 0)}
+                            </Text>
+                          )}
                           {portions > 1 && (
                             <Badge size="xs" variant="light" color="brand">
                               {portions} phần
@@ -127,6 +135,8 @@ export function ItemsSection({ members }: { members: IRoomMemberOfBill[] }) {
                 quantity: editingItem.quantity,
                 unitPrice: editingItem.unitPrice,
                 amount: editingItem.amount,
+                listPrice: editingItem.listPrice ?? 0,
+                salePrice: editingItem.salePrice ?? 0,
                 portions: editingItem.portions ?? 1,
               }
             : null

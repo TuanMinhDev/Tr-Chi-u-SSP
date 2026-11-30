@@ -3,7 +3,7 @@ import { finishBillScan, prepareBillScan } from "@/server/services/bills";
 import { requireUser } from "@/server/session";
 
 /**
- * Gửi 1–3 ảnh (multipart: "images" + "roomId") → AI đọc → hoá đơn nháp.
+ * Gửi 1–6 ảnh (multipart: "images" + "roomId") → AI đọc → hoá đơn nháp.
  * Trả về dạng stream NDJSON (mỗi dòng 1 sự kiện) để app hiện dần từng món:
  *   {"type":"progress","itemCount":5,"items":[…]}   …   {"type":"done","billId":12,…}
  */

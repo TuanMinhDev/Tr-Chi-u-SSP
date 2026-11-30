@@ -1,6 +1,7 @@
 import { Accordion, Group, Stack, Text } from "@mantine/core";
 import type { IBillDetail } from "@/client/bills/bills.type";
 import { DrinkIcon } from "@/components/drink/DrinkIcon";
+import { ItemPrices } from "@/components/bill/ItemPrices";
 import { formatVnd } from "@/lib/money";
 
 /** Chi tiết món (kèm icon món) + tiền xe (ai đi chuyến nào) + phụ phí — thu gọn mặc định */
@@ -25,6 +26,7 @@ export function ItemsBreakdown({ bill }: { bill: IBillDetail }) {
                   <Text size="sm">
                     {item.name} <Text span c="dimmed">× {item.quantity}{item.portions > item.quantity ? ` · ${item.portions} phần` : ""}</Text>
                   </Text>
+                  <ItemPrices listPrice={item.listPrice} salePrice={item.salePrice} amount={item.amount} />
                   {bill.splitMode === "ITEMS" && (
                     <Text size="xs" c="dimmed">
                       {item.eaters.length > 0 ? eatersText(item.eaters) : "Cả nhóm"}

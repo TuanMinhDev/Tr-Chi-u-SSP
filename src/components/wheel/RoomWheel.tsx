@@ -4,6 +4,7 @@ import { Alert, Button, Card, Group, Stack, Text } from "@mantine/core";
 import { IconAlertCircle, IconRefresh } from "@tabler/icons-react";
 import { useSpinWheel, useGetWheel } from "@/client/wheel/wheel.api";
 import { Confetti } from "@/components/Confetti";
+import { LiveDot } from "@/components/LiveDot";
 import { CardSkeleton } from "@/components/QueryState";
 import { SpinHistory } from "./SpinHistory";
 import { SpinWheel } from "./SpinWheel";
@@ -15,28 +16,6 @@ interface Props {
   roomId: number;
   meId: number;
   isAdmin: boolean;
-}
-
-/** Chấm xanh "Trực tiếp" — mất kết nối thì báo đỏ (vẫn tự thử lại) */
-function LiveStatus({ offline, people }: { offline: boolean; people: number }) {
-  return (
-    <Group gap={6} wrap="nowrap">
-      <span
-        aria-hidden
-        style={{
-          width: 8,
-          height: 8,
-          borderRadius: 99,
-          flex: "none",
-          background: offline ? "var(--mantine-color-red-6)" : "var(--mantine-color-teal-6)",
-          animation: offline ? undefined : "tc-blink 1.6s ease-in-out infinite",
-        }}
-      />
-      <Text size="xs" c={offline ? "red.7" : "dimmed"}>
-        {offline ? "Mất kết nối, đang thử lại…" : people > 0 ? `Trực tiếp · ${people} người góp ý` : "Trực tiếp"}
-      </Text>
-    </Group>
-  );
 }
 
 /** Vòng quay chung của một phòng: ý kiến của mọi người + nút quay + kết quả + lịch sử */
@@ -70,7 +49,7 @@ export function RoomWheel({ roomId, meId, isAdmin }: Props) {
         <Stack gap="md" align="center">
           <Group justify="space-between" w="100%" wrap="nowrap">
             <Text fw={700}>{wheel.round ? "Vòng hôm nay" : "Vòng mới"}</Text>
-            <LiveStatus offline={query.isError} people={people} />
+            <LiveDot offline={query.isError} label={people > 0 ? `Trực tiếp · ${people} người góp ý` : "Trực tiếp"} />
           </Group>
           <SpinWheel slices={slices} rotation={replay.rotation} spinning={replay.spinning} onSpinEnd={replay.onSpinEnd} />
           <Button

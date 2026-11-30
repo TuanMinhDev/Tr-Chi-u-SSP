@@ -2,6 +2,7 @@
 
 import { Alert, Avatar, Badge, Button, Group, Paper, Progress, Skeleton, Stack, Text, ThemeIcon } from "@mantine/core";
 import { DrinkIcon } from "@/components/drink/DrinkIcon";
+import { ItemPrices } from "@/components/bill/ItemPrices";
 import { IconCamera, IconCheck, IconChevronRight, IconSparkles } from "@tabler/icons-react";
 import type { ScanLine, ScanState } from "@/client/bills/scanStream";
 import { formatVnd } from "@/lib/money";
@@ -105,10 +106,11 @@ function LineRow({ line, showMatch }: { line: ScanLine; showMatch: boolean }) {
             {!person && line.quantity > 1 && <Text span c="dimmed"> × {line.quantity}</Text>}
           </Text>
           {person && !line.name.startsWith("Phần của") && (
-            <Text size="xs" c="dimmed" lineClamp={1}>
+            <Text size="xs" c="dimmed" lineClamp={2}>
               {line.name}
             </Text>
           )}
+          <ItemPrices listPrice={line.listPrice ?? 0} salePrice={line.salePrice ?? 0} amount={line.amount} />
           {person && showMatch && (
             <Text size="xs" c={line.member ? "teal.8" : "orange.8"}>
               {line.member ? `→ ${line.member}` : "Chưa ghép được — chọn ở bước sau"}

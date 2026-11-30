@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { JoinRoomCard } from "@/components/room/JoinRoomCard";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { QueryState } from "@/components/QueryState";
+import { MAX_BILL_IMAGES } from "@/lib/constants";
 import { BillCamera } from "./BillCamera";
 import { lastRoomId } from "./lastRoom";
 import { ScanProgress } from "./ScanProgress";
@@ -97,7 +98,7 @@ export function NewBillScreen({ initialRoomId }: { initialRoomId: number | null 
                 </Text>
                 <List size="sm" spacing={2} c="dimmed">
                   <List.Item>Đơn hàng nhóm: chụp màn hình danh sách từng người + Tổng cộng</List.Item>
-                  <List.Item>Đơn dài thì cuộn và chụp thêm, chọn cùng lúc 2–3 ảnh</List.Item>
+                  <List.Item>Đơn dài thì cuộn và chụp thêm, chọn cùng lúc nhiều ảnh (tối đa {MAX_BILL_IMAGES})</List.Item>
                   <List.Item>Hoá đơn giấy: chụp thẳng, đủ sáng, thấy rõ dòng tổng</List.Item>
                 </List>
               </Card>
