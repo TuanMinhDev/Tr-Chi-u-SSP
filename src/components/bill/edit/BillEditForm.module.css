@@ -1,0 +1,13 @@
+/* Thanh nút cố định dưới cùng — luôn trong tầm ngón cái */
+.actionBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  padding: 12px 0 calc(var(--safe-bottom) + 12px);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  border-top: 1px solid var(--app-border);
+}

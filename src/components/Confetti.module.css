@@ -1,0 +1,43 @@
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.piece {
+  position: absolute;
+  top: -16px;
+  left: var(--x);
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: fall var(--duration) cubic-bezier(0.25, 0.6, 0.4, 1) var(--delay) forwards;
+}
+
+.piece[data-shape="1"] {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.piece[data-shape="2"] {
+  width: 6px;
+  height: 16px;
+}
+
+@keyframes fall {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(var(--rotate));
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift), 105vh, 0) rotate(calc(var(--rotate) + 540deg));
+  }
+}

@@ -1,0 +1,38 @@
+import "server-only";
+import type { AiProvider } from "@prisma/client";
+import type { AiFailure } from "./failure";
+import { checkGeminiKey, classifyGeminiError, generateJsonWithGemini, streamWithGemini } from "./gemini";
+import { checkOpenRouterKey, classifyOpenRouterError, generateJsonWithOpenRouter, streamWithOpenRouter } from "./openrouter";
+
+/** Một lần gọi AI: key của nơi nào + model của nơi đó */
+export interface AiCall {
+  provider: AiProvider;
+  apiKey: string;
+  model: string;
+}
+
+export function streamJson(c: AiCall, images: Buffer[], prompt: string, jsonSchema: object, onText: (text: string) => void) {
+  return c.provider === "OPENROUTER"
+    ? streamWithOpenRouter(c.apiKey, c.model, images, prompt, jsonSchema, onText)
+    : streamWithGemini(c.apiKey, c.model, images, prompt, jsonSchema, onText);
+}
+
+export function generateJson(c: AiCall, images: Buffer[], prompt: string, jsonSchema: object) {
+  return c.provider === "OPENROUTER"
+    ? generateJsonWithOpenRouter(c.apiKey, c.model, images, prompt, jsonSchema)
+    : generateJsonWithGemini(c.apiKey, c.model, images, prompt, jsonSchema);
+}
+
+/** Kiểm tra key + model mà không tốn lượt đọc hoá đơn */
+export function checkKey(c: AiCall): Promise<void> {
+  return c.provider === "OPENROUTER" ? checkOpenRouterKey(c.apiKey, c.model) : checkGeminiKey(c.apiKey, c.model);
+}
+
+export function classifyError(c: AiCall, err: unknown): AiFailure {
+  return c.provider === "OPENROUTER" ? classifyOpenRouterError(err, c.model) : classifyGeminiError(err, c.model);
+}
+
+/** Model đang chọn cho nơi cấp key này */
+export function modelFor(provider: AiProvider, models: { model: string; openrouterModel: string }) {
+  return provider === "OPENROUTER" ? models.openrouterModel : models.model;
+}

@@ -1,0 +1,31 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  margin: 0 calc(-1 * var(--mantine-spacing-md)) var(--mantine-spacing-xs);
+  padding: calc(var(--safe-top) + 10px) var(--mantine-spacing-md) 10px;
+  background: rgba(250, 246, 241, 0.86);
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+}
+
+.title {
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+@media (min-width: $mantine-breakpoint-sm) {
+  .header {
+    position: static;
+    margin: 0 0 var(--mantine-spacing-sm);
+    padding: 28px 0 4px;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .title {
+    font-size: 28px;
+  }
+}

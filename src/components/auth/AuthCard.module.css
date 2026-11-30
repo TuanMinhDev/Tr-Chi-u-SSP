@@ -1,0 +1,12 @@
+.page {
+  min-height: 100dvh;
+  padding: calc(var(--safe-top) + 24px) 20px calc(var(--safe-bottom) + 24px);
+  background:
+    radial-gradient(circle at 15% 0%, rgba(222, 134, 76, 0.22), transparent 45%),
+    radial-gradient(circle at 100% 100%, rgba(176, 86, 27, 0.16), transparent 50%),
+    var(--app-bg);
+}
+
+.card {
+  border: 1px solid var(--app-border);
+}

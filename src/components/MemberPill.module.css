@@ -1,0 +1,39 @@
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border);
+  background: var(--app-surface);
+  color: var(--mantine-color-gray-7);
+  font-size: 14px;
+  font-weight: 500;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+
+.pill[data-size="sm"] {
+  gap: 6px;
+  padding: 2px 10px 2px 2px;
+  font-size: 13px;
+}
+
+.pill[data-selected] {
+  border-color: var(--mantine-color-brand-4);
+  background: var(--mantine-color-brand-0);
+  color: var(--mantine-color-brand-9);
+  font-weight: 600;
+}
+
+.pill:active {
+  transform: scale(0.97);
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

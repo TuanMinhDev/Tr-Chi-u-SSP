@@ -1,0 +1,30 @@
+.capture {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 36px 20px 32px;
+  border-radius: var(--mantine-radius-xl);
+  border: 2px dashed var(--mantine-color-brand-3);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(222, 134, 76, 0.16), transparent 60%),
+    var(--app-surface);
+  transition:
+    transform 120ms ease,
+    border-color 120ms ease;
+}
+
+.capture:hover {
+  border-color: var(--mantine-color-brand-5);
+}
+
+.capture:active {
+  transform: scale(0.98);
+}
+
+.icon {
+  background: linear-gradient(145deg, var(--mantine-color-brand-5), var(--mantine-color-brand-8));
+  box-shadow: 0 10px 24px rgba(150, 72, 21, 0.3);
+  animation: tc-float 3s ease-in-out infinite;
+}

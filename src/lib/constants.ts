@@ -1,0 +1,14 @@
+/** Tên cookie phiên đăng nhập — dùng ở cả proxy.ts và server/session.ts */
+export const SESSION_COOKIE = "tcssp_session";
+
+/**
+ * Không làm tròn: mỗi người chuyển đúng đến từng đồng (mã QR cũng đúng số đó).
+ * Chia đều không hết (vd 100.000đ / 3) thì người trả quán gánh vài đồng lẻ để tổng vẫn khớp.
+ */
+export const ROUND_TO = 1;
+
+/** Tiền tố nội dung chuyển khoản */
+export const TRANSFER_PREFIX = "TCSSP";
+
+/** Ảnh hoá đơn, ảnh hoá đơn xe, ảnh bill chuyển khoản tự xoá sau số ngày này (dữ liệu hoá đơn vẫn giữ) */
+export const IMAGE_KEEP_DAYS = 25;

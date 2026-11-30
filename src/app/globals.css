@@ -1,0 +1,141 @@
+:root {
+  --app-bg: #faf6f1;
+  --app-surface: #ffffff;
+  --app-border: #efe5dc;
+  --bottom-nav-height: 64px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html,
+body {
+  background: var(--app-bg);
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+
+/* Số tiền thẳng cột */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Hiệu ứng ---------- */
+
+@keyframes tc-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes tc-fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes tc-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+
+@keyframes tc-pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(217, 116, 50, 0.5), 0 8px 18px rgba(150, 72, 21, 0.35); }
+  70% { box-shadow: 0 0 0 16px rgba(217, 116, 50, 0), 0 8px 18px rgba(150, 72, 21, 0.35); }
+  100% { box-shadow: 0 0 0 0 rgba(217, 116, 50, 0), 0 8px 18px rgba(150, 72, 21, 0.35); }
+}
+
+@keyframes tc-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes tc-gradient-pan {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* Trang mới hiện mờ dần (chỉ opacity — transform sẽ làm lệch các thanh position: fixed bên trong) */
+.tc-page {
+  animation: tc-fade-in 260ms ease-out both;
+}
+
+/* Danh sách: từng thẻ trồi lên lần lượt */
+.tc-stagger > * {
+  animation: tc-fade-up 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.tc-stagger > *:nth-child(2) { animation-delay: 40ms; }
+.tc-stagger > *:nth-child(3) { animation-delay: 80ms; }
+.tc-stagger > *:nth-child(4) { animation-delay: 120ms; }
+.tc-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.tc-stagger > *:nth-child(6) { animation-delay: 200ms; }
+.tc-stagger > *:nth-child(7) { animation-delay: 240ms; }
+.tc-stagger > *:nth-child(n + 8) { animation-delay: 280ms; }
+
+/* Thẻ bấm được: nhấn lún xuống, rê chuột nổi lên */
+.tc-press {
+  transition:
+    transform 140ms ease,
+    box-shadow 180ms ease;
+}
+.tc-press:active {
+  transform: scale(0.98);
+}
+@media (hover: hover) {
+  .tc-press:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(123, 58, 15, 0.08);
+  }
+}
+
+.tc-pop {
+  animation: tc-pop 320ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+/* Người dùng bật "Giảm chuyển động" trong máy → tắt hiệu ứng */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* ---------- Avatar nhân vật + cảnh bàn trà ---------- */
+@keyframes tc-blink {
+  0%, 93%, 100% { transform: scaleY(1); }
+  95.5% { transform: scaleY(0.1); }
+}
+@keyframes tc-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+@keyframes tc-hop {
+  0% { transform: translateY(0); }
+  35% { transform: translateY(-13px); }
+  70% { transform: translateY(1px); }
+  100% { transform: translateY(0); }
+}
+@keyframes tc-sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+@keyframes tc-steam {
+  0% { opacity: 0; transform: translateY(4px); }
+  40% { opacity: 0.8; }
+  100% { opacity: 0; transform: translateY(-9px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tc-blink { transform-box: fill-box; transform-origin: center; animation: tc-blink 5s infinite; }
+  .tc-bob { animation: tc-bob 3.4s ease-in-out infinite; }
+  .tc-hop .tc-bob { animation: tc-hop 0.7s ease-out; }
+  .tc-sway { transform-origin: 180px 0; animation: tc-sway 6s ease-in-out infinite; }
+  .tc-steam path { animation: tc-steam 2.8s ease-in-out infinite; }
+}
+.tc-seat:focus-visible .tc-tag { stroke: var(--mantine-color-brand-5); stroke-width: 2.5; }

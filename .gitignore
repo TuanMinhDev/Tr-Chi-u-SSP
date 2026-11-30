@@ -1,0 +1,11 @@
+node_modules/
+.next/
+next-env.d.ts
+.env
+storage/bills/*
+!storage/bills/.gitkeep
+storage/proofs/*
+!storage/proofs/.gitkeep
+*.log
+.DS_Store
+tsconfig.tsbuildinfo

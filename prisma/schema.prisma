@@ -1,0 +1,330 @@
+// Trà Chiều SSP — chia tiền hoá đơn.
+// Tiền lưu bằng số nguyên (đồng), không có phần lẻ.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum ItemKind {
+  FOOD
+  RIDE
+}
+
+enum ImageKind {
+  BILL
+  RIDE
+}
+
+enum BillStatus {
+  DRAFT // đang sửa, chưa gửi cho ai
+  SENT // đã chốt & gửi, còn người chưa xong
+  DONE // mọi khoản đã xong
+}
+
+enum SplitMode {
+  EQUAL // chia đều tổng tiền
+  ITEMS // chia theo món (theo số phần mỗi người lấy)
+}
+
+enum ShareStatus {
+  PENDING // còn nợ, chưa báo chuyển
+  CLAIMED // đã báo chuyển (claimAmount), chờ người trả quán duyệt — quá 2 ngày tự duyệt
+  DISPUTED // người trả quán báo chưa nhận được → người nợ gửi lại hoặc admin xử lý
+  REFUND // trả thừa → người trả quán cần hoàn lại phần thừa
+  CONFIRMED // xong
+}
+
+enum ShareEventType {
+  CLAIM // báo đã chuyển, có ảnh bill chuyển khoản
+  CLAIM_NO_PROOF // báo đã chuyển, quên chụp bill
+  CLAIM_CASH // báo đã trả tiền mặt
+  CONFIRM // người trả quán xác nhận đã nhận
+  RECEIVE_CASH // người trả quán ghi nhận đã nhận tiền mặt trực tiếp (người nợ chưa báo)
+  AUTO_CONFIRM // quá 2 ngày không ai bấm → hệ thống tự duyệt
+  REJECT // người trả quán báo chưa nhận được
+  REFUND_SENT // người trả quán đã hoàn phần trả thừa
+  ADMIN_RESOLVE // admin xử lý: đặt số tiền thực nhận + lý do (+ ảnh)
+  BILL_REVISED // admin sửa hoá đơn đã gửi làm đổi phần phải trả
+}
+
+model User {
+  id                 Int      @id @default(autoincrement())
+  /// Số điện thoại — dùng để đăng nhập. Admin tạo sẵn là "admin" tới khi nhập SĐT thật.
+  phone              String   @unique @db.VarChar(30)
+  /// Họ và tên — tên chủ tài khoản trên mã QR lấy từ đây
+  fullName           String   @db.VarChar(100)
+  /// Biệt danh — tên hiển thị trong app
+  displayName        String   @db.VarChar(100)
+  passwordHash       String   @db.VarChar(100)
+  role               Role     @default(MEMBER)
+  active             Boolean  @default(true)
+  /// Admin đặt lại mật khẩu tạm → bắt đổi ở lần đăng nhập kế tiếp
+  mustChangePassword Boolean  @default(false)
+  /// Tăng lên khi đổi / reset mật khẩu hoặc khoá tài khoản để đăng xuất mọi phiên cũ
+  tokenVersion       Int      @default(0)
+  /// Mã BIN ngân hàng (VietQR) + số tài khoản nhận tiền
+  bankBin            String?  @db.VarChar(10)
+  bankAccountNo      String?  @db.VarChar(30)
+  bankAccountName    String?  @db.VarChar(100)
+  /// Giới tính chọn lúc đăng ký — để chọn ngẫu nhiên avatar nhân vật hợp giới tính
+  gender             Gender?
+  /// Avatar nhân vật hoạt hình: kiểu tóc, màu tóc/da/áo, phụ kiện (xem src/lib/avatar/look.ts)
+  avatar             Json?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  billsPaid     Bill[]          @relation("BillPayer")
+  billsCreated  Bill[]          @relation("BillCreator")
+  shares        BillShare[]
+  itemShares    BillItemShare[]
+  notifications Notification[]
+  roomsCreated  Room[]          @relation("RoomCreator")
+  rooms         RoomMember[]
+  shareEvents   ShareEvent[]
+}
+
+/// Phòng = nhóm người hay đi trà chiều cùng nhau. App hiện chỉ dùng 1 phòng (không cho tạo thêm),
+/// nhưng vẫn lưu dạng nhiều-nhiều (RoomMember) để sau này một người ở được nhiều phòng.
+model Room {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(100)
+  description String?  @db.VarChar(255)
+  /// Phòng lưu trữ: ẩn khỏi danh sách, không tạo hoá đơn mới (hoá đơn cũ vẫn giữ)
+  archived    Boolean  @default(false)
+  /// Mã vào phòng: người mới nhập lúc đăng ký là vào thẳng phòng (admin đổi được)
+  joinCode    String?  @unique @db.VarChar(12)
+  createdById Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy User         @relation("RoomCreator", fields: [createdById], references: [id])
+  members   RoomMember[]
+  bills     Bill[]
+}
+
+model RoomMember {
+  roomId   Int
+  userId   Int
+  joinedAt DateTime @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@id([roomId, userId])
+  @@index([userId])
+}
+
+model Bill {
+  id           Int        @id @default(autoincrement())
+  /// Tên quán / tiêu đề
+  title        String     @db.VarChar(150)
+  billDate     DateTime   @db.Date
+  status       BillStatus @default(DRAFT)
+  splitMode    SplitMode  @default(EQUAL)
+  /// Tổng in trên hoá đơn (AI đọc hoặc người nhập) — chỉ để đối chiếu với tổng các dòng
+  printedTotal Int        @default(0)
+  /// Tổng thực chia = tổng món + phụ phí/giảm giá
+  total        Int        @default(0)
+  /// Kết quả AI gốc, để đối chiếu khi AI đọc sai
+  scanRaw      Json?
+  roomId       Int
+  payerId      Int
+  createdById  Int
+  sentAt       DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  room          Room           @relation(fields: [roomId], references: [id])
+  payer         User           @relation("BillPayer", fields: [payerId], references: [id])
+  createdBy     User           @relation("BillCreator", fields: [createdById], references: [id])
+  images        BillImage[]
+  items         BillItem[]
+  extras        BillExtra[]
+  shares        BillShare[]
+  notifications Notification[]
+
+  @@index([roomId, billDate])
+  @@index([payerId])
+  @@index([createdById])
+}
+
+/// Ảnh hoá đơn / ảnh chụp màn hình đơn Grab (1–3 ảnh mỗi hoá đơn)
+model BillImage {
+  id        Int       @id @default(autoincrement())
+  billId    Int
+  /// Đường dẫn trong storage/ (tương đối), hoặc "cld:<public_id>" nếu lưu trên Cloudinary
+  path      String    @db.VarChar(255)
+  sortOrder Int       @default(0)
+  /// BILL: ảnh hoá đơn / đơn Grab. RIDE: ảnh hoá đơn xe
+  kind      ImageKind @default(BILL)
+  createdAt DateTime  @default(now())
+  /// Ảnh tự xoá sau 30 ngày: file đã xoá, giữ dòng này để chuyến xe / hoá đơn vẫn nguyên
+  deletedAt DateTime?
+
+  bill Bill @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  @@index([billId])
+  @@index([deletedAt, createdAt])
+}
+
+/// Một dòng món trên hoá đơn
+model BillItem {
+  id         Int      @id @default(autoincrement())
+  billId     Int
+  name       String   @db.VarChar(150)
+  quantity   Int      @default(1)
+  unitPrice  Int      @default(0)
+  /// Thành tiền của dòng (dùng số này để chia)
+  amount     Int
+  /// Số phần chia được (ly / cốc / suất): "Combo 2 ly" = 2, "3x Trà sữa" = 3
+  portions   Int      @default(1)
+  /// Tên người trên đơn hàng nhóm Grab (vd "Long Trần") — để ghép với thành viên phòng
+  personName String?  @db.VarChar(100)
+  /// FOOD: món ăn / uống. RIDE: tiền xe (Grab Bike/Car) — chia đều cho người đi chuyến đó (eaters)
+  kind       ItemKind @default(FOOD)
+  /// Ảnh hoá đơn xe (BillImage kind RIDE) của chuyến xe này
+  imageId    Int?
+  sortOrder  Int      @default(0)
+
+  bill   Bill            @relation(fields: [billId], references: [id], onDelete: Cascade)
+  eaters BillItemShare[]
+
+  @@index([billId])
+}
+
+/// Ai lấy món nào, mấy phần (chia theo món). Món không có ai được chia đều cho cả nhóm.
+model BillItemShare {
+  itemId   Int
+  userId   Int
+  /// Người này lấy mấy phần của món (tiền chia theo tỷ lệ số phần)
+  portions Int @default(1)
+
+  item BillItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id])
+
+  @@id([itemId, userId])
+}
+
+/// Phụ phí / giảm giá: VAT, phí dịch vụ, ship (dương) — giảm giá, voucher (âm)
+model BillExtra {
+  id        Int    @id @default(autoincrement())
+  billId    Int
+  name      String @db.VarChar(100)
+  amount    Int
+  sortOrder Int    @default(0)
+
+  bill Bill @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  @@index([billId])
+}
+
+/// Mỗi người tham gia một dòng. Còn nợ = amount − paidAmount (âm = được hoàn lại).
+model BillShare {
+  id          Int         @id @default(autoincrement())
+  billId      Int
+  userId      Int
+  /// Phần phải trả theo hoá đơn
+  amount      Int         @default(0)
+  /// Số tiền đã trả được xác nhận
+  paidAmount  Int         @default(0)
+  /// Số tiền đang báo đã chuyển, chờ duyệt
+  claimAmount Int?
+  status      ShareStatus @default(PENDING)
+  claimedAt   DateTime?
+  confirmedAt DateTime?
+  /// Có nằm trong danh sách chia tiền không. Admin bỏ một người đã trả / đang báo chuyển khỏi hoá đơn
+  /// thì giữ khoản (để còn hoàn tiền, còn lịch sử) nhưng đặt false — lần sửa sau không tự tick lại người này
+  participant Boolean     @default(true)
+
+  bill   Bill         @relation(fields: [billId], references: [id], onDelete: Cascade)
+  user   User         @relation(fields: [userId], references: [id])
+  events ShareEvent[]
+
+  @@unique([billId, userId])
+  @@index([userId, status])
+  @@index([status, claimedAt])
+}
+
+/// Lịch sử một khoản: báo chuyển (kèm ảnh bill), duyệt, từ chối, tự duyệt, admin xử lý…
+model ShareEvent {
+  id        Int            @id @default(autoincrement())
+  shareId   Int
+  /// null = hệ thống (tự duyệt sau 2 ngày)
+  actorId   Int?
+  type      ShareEventType
+  amount    Int?
+  note      String?        @db.VarChar(500)
+  /// Ảnh bill chuyển khoản / ảnh admin đính kèm (storage/ hoặc "cld:<public_id>"); tự xoá sau IMAGE_KEEP_DAYS ngày → null
+  imagePath String?        @db.VarChar(255)
+  /// Trả gộp nhiều hoá đơn trong 1 lần (claim-many): các event cùng lần trả có chung mã này; trả lẻ thì null
+  batchId   String?        @db.VarChar(36)
+  createdAt DateTime       @default(now())
+
+  share BillShare @relation(fields: [shareId], references: [id], onDelete: Cascade)
+  actor User?     @relation(fields: [actorId], references: [id])
+
+  @@index([shareId])
+  @@index([batchId])
+}
+
+model Notification {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  billId    Int?
+  message   String    @db.VarChar(255)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bill Bill? @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+/// Key Gemini do admin nhập trong trang Cài đặt AI. Dùng lần lượt theo sortOrder;
+/// key hết lượt (429) thì nghỉ tới exhaustedUntil và chuyển sang key kế tiếp.
+/// Nơi cấp key AI: Gemini (Google AI Studio) dùng trước, OpenRouter (model miễn phí) dự phòng
+enum AiProvider {
+  GEMINI
+  OPENROUTER
+}
+
+model AiKey {
+  id             Int        @id @default(autoincrement())
+  provider       AiProvider @default(GEMINI)
+  label          String     @db.VarChar(100)
+  /// Key đã mã hoá AES-256-GCM (khoá suy ra từ JWT_SECRET)
+  keyEncrypted   String     @db.Text
+  /// 4 ký tự cuối để nhận ra key mà không lộ key
+  keyLast4       String     @db.VarChar(4)
+  active         Boolean    @default(true)
+  sortOrder      Int        @default(0)
+  exhaustedUntil DateTime?
+  lastError      String?    @db.VarChar(255)
+  lastUsedAt     DateTime?
+  usageCount     Int        @default(0)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+/// Cài đặt dạng khoá–giá trị (vd ai.model)
+model AppSetting {
+  key       String   @id @db.VarChar(100)
+  value     String   @db.VarChar(255)
+  updatedAt DateTime @updatedAt
+}

@@ -1,0 +1,60 @@
+.hero {
+  color: #fff;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 255, 255, 0.18), transparent 40%),
+    linear-gradient(120deg, var(--mantine-color-brand-5), var(--mantine-color-brand-8), var(--mantine-color-brand-9), var(--mantine-color-brand-6));
+  background-size: 100% 100%, 300% 300%;
+  box-shadow: 0 12px 28px rgba(123, 58, 15, 0.25);
+  animation:
+    tc-fade-up 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    hero-pan 14s ease-in-out infinite;
+}
+
+@keyframes hero-pan {
+  0%,
+  100% {
+    background-position: 0 0, 0% 50%;
+  }
+  50% {
+    background-position: 0 0, 100% 50%;
+  }
+}
+
+.label {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.value {
+  margin: 4px 0 2px;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+@media (min-width: $mantine-breakpoint-sm) {
+  .value {
+    font-size: 30px;
+  }
+}
+
+/* Ly trà mờ trang trí ở góc thẻ */
+.hero {
+  position: relative;
+  overflow: hidden;
+}
+
+.decor {
+  position: absolute;
+  right: -14px;
+  bottom: -22px;
+  width: 118px;
+  height: 118px;
+  color: #fff;
+  opacity: 0.14;
+  pointer-events: none;
+}
+
+.content {
+  position: relative;
+}
