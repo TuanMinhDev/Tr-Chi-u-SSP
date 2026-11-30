@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { autoConfirmExpiredClaims } from "@/server/services/autoConfirm";
 import { adminClient, billPayload, Client, createSentBill, db, form, item, mainRoom, pngImage, registerUser, shareOf, type NewUser } from "./support/client";
+import { BASE_URL } from "./support/env";
 
 let admin: Client;
 let room: Awaited<ReturnType<typeof mainRoom>>;
@@ -173,6 +174,24 @@ describe("UC22b Báo chuyển nhiều hơn số còn nợ", () => {
     // Người trả quán tự duyệt thì vẫn được (và thành cần hoàn phần thừa)
     expect((await payer.client.post(`/shares/${s.id}/confirm`)).status).toBe(200);
     expect(await share(payer.client, bill.id, d.id)).toMatchObject({ status: "REFUND", outstanding: -900_000 });
+  });
+});
+
+describe.skipIf(!process.env.CRON_SECRET)("UC35 Việc định kỳ qua /api/cron (Vercel Cron / cron-job.org)", () => {
+  const callCron = (auth?: string) => fetch(`${BASE_URL}/api/cron`, { headers: auth ? { Authorization: auth } : {} });
+
+  it("TC35.1 không có / sai mã → 401; đúng mã → tự duyệt khoản quá 2 ngày + xoá ảnh quá hạn", async () => {
+    expect((await callCron()).status).toBe(401);
+    expect((await callCron("Bearer sai-ma")).status).toBe(401);
+    const bill = await fourWay("Cron 35.1");
+    await claim(b, shareOf(bill, b.id).id, 100000, "noProof");
+    await db.billShare.update({ where: { id: shareOf(bill, b.id).id }, data: { claimedAt: new Date(Date.now() - 3 * 24 * 3600 * 1000) } });
+    const r = await callCron(`Bearer ${process.env.CRON_SECRET}`);
+    expect(r.status).toBe(200);
+    const body = (await r.json()) as { data: { confirmed: number; deletedImages: number } };
+    expect(body.data.confirmed).toBeGreaterThanOrEqual(1);
+    expect(typeof body.data.deletedImages).toBe("number");
+    expect((await share(payer.client, bill.id, b.id)).status).toBe("CONFIRMED");
   });
 });
 

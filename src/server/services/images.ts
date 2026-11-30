@@ -5,7 +5,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { cloudinaryConfig, cloudinaryDestroy, cloudinaryDownload, cloudinaryUpload } from "../cloudinary";
 import { config } from "../config";
-import { badRequest } from "../http";
+import { badRequest, HttpError } from "../http";
 
 /** bills: ảnh hoá đơn / đơn Grab — proofs: ảnh bill chuyển khoản, ảnh admin đính kèm */
 export type ImageFolder = "bills" | "proofs";
@@ -37,7 +37,14 @@ const CLOUD_PREFIX = "cld:";
  */
 export async function saveImage(folder: ImageFolder, buffer: Buffer): Promise<string> {
   const cloud = cloudinaryConfig();
-  if (cloud) return CLOUD_PREFIX + (await cloudinaryUpload(cloud, folder, buffer));
+  if (cloud) {
+    try {
+      return CLOUD_PREFIX + (await cloudinaryUpload(cloud, folder, buffer));
+    } catch (err) {
+      console.error("[images] tải ảnh lên Cloudinary lỗi:", (err as Error).message);
+      throw new HttpError(502, "IMAGE_UPLOAD_FAILED", "Không lưu được ảnh (Cloudinary đang lỗi) — thử lại sau ít phút");
+    }
+  }
   // Vercel (biến VERCEL=1) không giữ file trên ổ đĩa → ảnh sẽ mất, báo lỗi rõ thay vì lưu "được" rồi mất
   if (process.env.VERCEL) throw new Error("Thiếu CLOUDINARY_URL — trên Vercel phải lưu ảnh lên Cloudinary");
   const relative = path.posix.join(folder, `${randomUUID()}.jpg`);

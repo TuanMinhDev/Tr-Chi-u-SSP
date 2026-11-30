@@ -333,6 +333,15 @@ Mỗi trường hợp test có mã `TCxx.y`. Test tự động nằm ở `tests/
 
 ---
 
+### UC35 · Việc định kỳ qua `/api/cron` (Vercel Cron / cron-job.org)
+| Mã | Trường hợp | Kết quả đúng |
+|---|---|---|
+| TC35.1 | Gọi `/api/cron` không có / sai `Authorization: Bearer <CRON_SECRET>` | 401; đúng mã → tự duyệt khoản quá 2 ngày + xoá ảnh quá hạn, trả số lượng đã xử lý |
+
+Chạy test này: đặt `CRON_SECRET` giống nhau cho **cả** app lẫn lệnh test. Hướng dẫn đưa app lên Vercel: `docs/deploy-vercel.md`.
+
+---
+
 ## F. Khác
 
 ### UC31 · Lịch sử
