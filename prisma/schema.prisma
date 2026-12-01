@@ -92,37 +92,124 @@ model User {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
-  billsPaid     Bill[]          @relation("BillPayer")
-  billsCreated  Bill[]          @relation("BillCreator")
-  shares        BillShare[]
-  itemShares    BillItemShare[]
-  notifications Notification[]
-  roomsCreated  Room[]          @relation("RoomCreator")
-  rooms         RoomMember[]
-  shareEvents   ShareEvent[]
-  wheelRounds   WheelRound[]    @relation("WheelRoundCreator")
-  wheelEntries  WheelEntry[]
-  wheelSpins    WheelSpin[]     @relation("WheelSpinner")
+  billsPaid         Bill[]          @relation("BillPayer")
+  billsCreated      Bill[]          @relation("BillCreator")
+  shares            BillShare[]
+  itemShares        BillItemShare[]
+  notifications     Notification[]
+  roomsCreated      Room[]          @relation("RoomCreator")
+  roomsOwned        Room[]          @relation("RoomOwner")
+  rooms             RoomMember[]
+  shareEvents       ShareEvent[]
+  wheelRounds       WheelRound[]    @relation("WheelRoundCreator")
+  wheelEntries      WheelEntry[]
+  wheelSpins        WheelSpin[]     @relation("WheelSpinner")
+  drawGames         DrawGame[]      @relation("DrawGameStarter")
+  drawPicks         DrawPick[]      @relation("DrawPickUser")
+  drawPicksAuthored DrawPick[]      @relation("DrawPickAuthor")
+  drawCards         DrawCard[]      @relation("DrawCardAuthor")
 }
 
 /// Phòng = nhóm người hay đi trà chiều cùng nhau. App hiện chỉ dùng 1 phòng (không cho tạo thêm),
 /// nhưng vẫn lưu dạng nhiều-nhiều (RoomMember) để sau này một người ở được nhiều phòng.
 model Room {
-  id          Int      @id @default(autoincrement())
-  name        String   @db.VarChar(100)
-  description String?  @db.VarChar(255)
+  id           Int       @id @default(autoincrement())
+  name         String    @db.VarChar(100)
+  description  String?   @db.VarChar(255)
   /// Phòng lưu trữ: ẩn khỏi danh sách, không tạo hoá đơn mới (hoá đơn cũ vẫn giữ)
-  archived    Boolean  @default(false)
+  archived     Boolean   @default(false)
   /// Mã vào phòng: người mới nhập lúc đăng ký là vào thẳng phòng (admin đổi được)
-  joinCode    String?  @unique @db.VarChar(12)
-  createdById Int
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  joinCode     String?   @unique @db.VarChar(12)
+  /// Loại phòng: BILL chia tiền hoá đơn · DRAW bốc thăm (bộ bài theo lượt). Mỗi người ở tối đa 1 phòng mỗi loại
+  kind         RoomKind  @default(BILL)
+  /// Người tạo phòng (admin, hoặc thành viên tự tạo có trả phí) — người trả phí mở phòng
+  createdById  Int
+  /// Chủ phòng (một người trong phòng): mời người ra khỏi phòng, sửa mọi lá bài. Thành viên tự tạo phòng = chủ phòng;
+  /// phòng admin tạo chưa có chủ phòng cho tới khi admin phong. null = chưa có
+  ownerId      Int?
+  /// Phòng mở dùng được từ lúc này (mặc định = lúc tạo). null = thành viên tự tạo, đang chờ admin xác nhận đã nhận phí mở phòng
+  approvedAt   DateTime? @default(now())
+  /// Phí mở phòng lúc tạo (0 = miễn phí, vd admin tạo)
+  feeAmount    Int       @default(0)
+  /// Người tạo bấm "Tôi đã chuyển" phí mở phòng
+  feeClaimedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   createdBy User         @relation("RoomCreator", fields: [createdById], references: [id])
+  owner     User?        @relation("RoomOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   members   RoomMember[]
   bills     Bill[]
   wheel     WheelRound[]
+  drawCards DrawCard[]
+  drawGames DrawGame[]
+}
+
+enum RoomKind {
+  BILL
+  DRAW
+}
+
+/// Một lá trong bộ bài của phòng bốc thăm (chủ phòng soạn: tự gõ, chép bộ khác, hoặc AI viết)
+model DrawCard {
+  id          Int      @id @default(autoincrement())
+  roomId      Int
+  content     String   @db.VarChar(200)
+  sortOrder   Int      @default(0)
+  /// Ai thêm lá này (ai trong phòng cũng thêm được; người thêm và chủ phòng sửa / xoá được)
+  createdById Int?
+  createdAt   DateTime @default(now())
+
+  room      Room  @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("DrawCardAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([roomId, sortOrder])
+}
+
+/// Một ván bốc thăm: thứ tự lượt + các lá còn lại (đã trộn). Bốc hết lá thì ván kết thúc
+model DrawGame {
+  id            Int       @id @default(autoincrement())
+  roomId        Int
+  startedById   Int
+  /// userId theo thứ tự lượt (lượt n là turnOrder[(n - 1) % số người])
+  turnOrder     Int[]
+  /// id các lá còn lại — lá đầu là lá bốc tiếp theo
+  deck          Int[]
+  /// Số lá lúc bắt đầu ván
+  total         Int
+  /// Số lá đã bốc (= số lượt đã đi)
+  drawnCount    Int       @default(0)
+  lastDrawAt    DateTime?
+  /// Mỗi lần xáo tăng lên — trình duyệt thấy số đổi thì chạy hiệu ứng xáo bài
+  shuffleCount  Int       @default(0)
+  lastShuffleAt DateTime?
+  startedAt     DateTime  @default(now())
+  endedAt       DateTime?
+
+  room      Room       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  startedBy User       @relation("DrawGameStarter", fields: [startedById], references: [id])
+  picks     DrawPick[]
+
+  @@index([roomId, startedAt])
+}
+
+/// Một lần bốc: ai, lượt thứ mấy, được lá gì. Lưu nội dung lúc bốc để sửa / xoá lá sau không đổi lịch sử
+model DrawPick {
+  id        Int      @id @default(autoincrement())
+  gameId    Int
+  userId    Int
+  turn      Int
+  cardId    Int?
+  content   String   @db.VarChar(200)
+  /// Người đã thêm lá này vào bộ (lưu lúc bốc — lá bị xoá khỏi bộ sau đó vẫn còn tên)
+  authorId  Int?
+  createdAt DateTime @default(now())
+
+  game   DrawGame @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user   User     @relation("DrawPickUser", fields: [userId], references: [id])
+  author User?    @relation("DrawPickAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@unique([gameId, turn])
 }
 
 model RoomMember {
@@ -259,6 +346,8 @@ model BillShare {
   status      ShareStatus @default(PENDING)
   claimedAt   DateTime?
   confirmedAt DateTime?
+  /// Lần gần nhất người trả quán bấm "Nhắc" người này trả (mỗi người nhắc tối đa 1 lần / REMIND_COOLDOWN_HOURS)
+  remindedAt  DateTime?
   /// Có nằm trong danh sách chia tiền không. Admin bỏ một người đã trả / đang báo chuyển khỏi hoá đơn
   /// thì giữ khoản (để còn hoàn tiền, còn lịch sử) nhưng đặt false — lần sửa sau không tự tick lại người này
   participant Boolean     @default(true)

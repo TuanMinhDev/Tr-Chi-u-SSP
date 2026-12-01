@@ -1,9 +1,10 @@
 "use client";
 
-import { ActionIcon, Group, Text, Title } from "@mantine/core";
+import { ActionIcon, Box, Group, Text, Title } from "@mantine/core";
 import { IconChevronLeft } from "@tabler/icons-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { NotificationBell } from "./NotificationBell";
 import classes from "./PageHeader.module.css";
 
 interface Props {
@@ -14,10 +15,12 @@ interface Props {
   /** Thứ hiện bên trái tiêu đề (vd avatar ở trang chủ) */
   leading?: ReactNode;
   actions?: ReactNode;
+  /** Chuông thông báo (chỉ điện thoại — máy tính đã có ở menu trên). Mặc định có ở trang gốc của tab, tức trang không có nút quay lại */
+  bell?: boolean;
 }
 
 /** Tiêu đề trang: trên điện thoại dính trên cùng (nền mờ), trên máy tính nằm trong nội dung */
-export function PageHeader({ title, subtitle, backHref, leading, actions }: Props) {
+export function PageHeader({ title, subtitle, backHref, leading, actions, bell = !backHref }: Props) {
   return (
     <header className={classes.header}>
       <Group gap="xs" wrap="nowrap" justify="space-between">
@@ -39,9 +42,14 @@ export function PageHeader({ title, subtitle, backHref, leading, actions }: Prop
             )}
           </div>
         </Group>
-        {actions && (
-          <Group gap={6} wrap="nowrap">
+        {(actions || bell) && (
+          <Group gap={8} wrap="nowrap">
             {actions}
+            {bell && (
+              <Box hiddenFrom="sm">
+                <NotificationBell />
+              </Box>
+            )}
           </Group>
         )}
       </Group>

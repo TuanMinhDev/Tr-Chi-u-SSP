@@ -93,6 +93,24 @@ describe("UC13 Tạo hoá đơn", () => {
     await setGemini();
   });
 
+  it("TC13.3b thẻ “Bạn” trên đơn nhóm Grab là chính người chụp đơn", async () => {
+    await setGemini({
+      bill: {
+        itemCount: 1,
+        isGroupOrder: true,
+        storeName: "Đơn nhóm của Bình",
+        billDate: "2026-11-27",
+        total: 45000,
+        items: [{ person: "Bạn", name: "Trà vải", quantity: 1, unitPrice: 45000, amount: 45000, portions: 1 }],
+        extras: [],
+      },
+    });
+    const r = await scan(b.client, room.id, [await pngImage()]);
+    const bill = (await b.client.get(`/bills/${r.done.billId}`)).data;
+    expect(bill.items[0].eaters.map((e: { userId: number }) => e.userId)).toEqual([b.id]);
+    await setGemini();
+  });
+
   it("TC13.4 AI lỗi / không có key → vẫn tạo nháp kèm thông báo để nhập tay", async () => {
     await useAiKeys(admin, []);
     const r = await scan(a.client, room.id, [await pngImage()]);

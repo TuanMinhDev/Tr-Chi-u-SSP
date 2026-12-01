@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma, PrismaClient, User } from "@prisma/client";
+import { ROOM_KIND_LABEL } from "@/lib/draw";
 import { generateJoinCode, isJoinCodeShape } from "@/lib/joinCode";
 import { badRequest, notFound } from "../http";
 import { prisma } from "../prisma";
@@ -25,8 +26,9 @@ export async function ensureJoinCodes() {
 async function findByCode(code: string, db: Db = prisma) {
   if (!isJoinCodeShape(code)) return null;
   return db.room.findFirst({
-    where: { joinCode: code, archived: false },
-    select: { id: true, name: true, _count: { select: { members: true } } },
+    // Phòng thành viên tự tạo chưa được admin xác nhận phí thì chưa cho ai vào bằng mã
+    where: { joinCode: code, archived: false, approvedAt: { not: null } },
+    select: { id: true, name: true, kind: true, _count: { select: { members: true } } },
   });
 }
 
@@ -34,29 +36,34 @@ async function findByCode(code: string, db: Db = prisma) {
 export async function lookupRoomByCode(code: string) {
   const room = await findByCode(code);
   if (!room) throw notFound("Không thấy phòng nào có mã này");
-  return { name: room.name, memberCount: room._count.members };
+  return { name: room.name, kind: room.kind, memberCount: room._count.members };
 }
 
 /**
  * Thêm người vào phòng bằng mã — dùng lúc đăng ký (trong transaction) và ở màn chờ.
- * Admin không ở phòng nào; mỗi thành viên chỉ ở một phòng.
+ * Admin không ở phòng nào; mỗi thành viên ở tối đa một phòng mỗi loại (1 chia tiền + 1 bốc thăm).
  */
 export async function joinByCode(db: Db, user: Pick<User, "id" | "displayName" | "role">, code: string) {
   if (user.role === "ADMIN") throw badRequest("Admin quản lý mọi phòng nên không vào phòng nào", "ADMIN_NO_ROOM");
   const room = await findByCode(code, db);
   if (!room) throw badRequest("Mã phòng không đúng — hỏi lại người gửi mã, hoặc bỏ trống để admin thêm bạn", "BAD_ROOM_CODE");
   const other = await db.roomMember.findFirst({
-    where: { userId: user.id, roomId: { not: room.id }, room: { archived: false } },
+    where: { userId: user.id, roomId: { not: room.id }, room: { archived: false, kind: room.kind } },
     select: { room: { select: { name: true } } },
   });
-  if (other) throw badRequest(`Bạn đang ở ${other.room.name} — mỗi người chỉ ở một phòng`, "ALREADY_IN_ROOM");
+  if (other) {
+    throw badRequest(
+      `Bạn đang ở ${other.room.name} — mỗi người chỉ ở một phòng ${ROOM_KIND_LABEL[room.kind].toLowerCase()}`,
+      "ALREADY_IN_ROOM",
+    );
+  }
   await db.roomMember.upsert({
     where: { roomId_userId: { roomId: room.id, userId: user.id } },
     create: { roomId: room.id, userId: user.id },
     update: {},
   });
   await notifyAdmins(db, null, `${user.displayName} vừa vào ${room.name} bằng mã phòng`, user.id);
-  return { roomId: room.id, name: room.name };
+  return { roomId: room.id, name: room.name, kind: room.kind };
 }
 
 export async function joinRoomByCode(user: User, code: string) {

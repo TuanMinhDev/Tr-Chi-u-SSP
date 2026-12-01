@@ -19,6 +19,7 @@ export default function NotificationsPage() {
     <Stack gap="md">
       <PageHeader
         title="Thông báo"
+        backHref="/"
         actions={
           unread > 0 && (
             <Button size="xs" variant="subtle" loading={markRead.isPending && markRead.variables === undefined} onClick={() => markRead.mutate(undefined)}>

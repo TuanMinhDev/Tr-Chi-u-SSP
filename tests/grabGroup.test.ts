@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchMember } from "@/lib/nameMatch";
+import { isGrabSelf, matchMember } from "@/lib/nameMatch";
 import { extractNumberField, extractStreamedItems } from "@/lib/partialJson";
 
 describe("extractStreamedItems — hiện món ngay khi AI đọc được", () => {
@@ -29,6 +29,15 @@ describe("extractStreamedItems — hiện món ngay khi AI đọc được", () 
     expect(extractStreamedItems(early)).toEqual([]);
     expect(extractNumberField(early, "itemCount")).toBe(4);
     expect(extractNumberField("{", "itemCount")).toBeNull();
+  });
+});
+
+describe("isGrabSelf — thẻ “Bạn” trên đơn nhóm là người chụp", () => {
+  it("nhận “Bạn” (hoa thường, khoảng trắng), không nhầm tên “Bân”", () => {
+    expect(isGrabSelf("Bạn")).toBe(true);
+    expect(isGrabSelf("  bạn ")).toBe(true);
+    expect(isGrabSelf("Bân")).toBe(false);
+    expect(isGrabSelf("Bạn Long")).toBe(false);
   });
 });
 

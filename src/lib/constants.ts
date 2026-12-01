@@ -15,3 +15,6 @@ export const IMAGE_KEEP_DAYS = 25;
 
 /** Số ảnh tối đa cho 1 hoá đơn (đơn Grab dài cuộn chụp nhiều ảnh) — dùng chung server + màn chọn ảnh */
 export const MAX_BILL_IMAGES = 6;
+
+/** Người trả quán "Nhắc" một người còn nợ: tối đa 1 lần trong số giờ này (tránh nhắc dồn dập) */
+export const REMIND_COOLDOWN_HOURS = 12;

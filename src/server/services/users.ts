@@ -55,7 +55,7 @@ export async function assertPhoneFree(phone: string, exceptUserId?: number) {
 export async function adminListUsers() {
   const users = await prisma.user.findMany({
     orderBy: [{ active: "desc" }, { displayName: "asc" }],
-    include: { rooms: { where: { room: { archived: false } }, select: { room: { select: { id: true, name: true } } } } },
+    include: { rooms: { where: { room: { archived: false } }, select: { room: { select: { id: true, name: true, kind: true } } } } },
   });
   return users.map((u) => ({
     id: u.id,
@@ -67,7 +67,7 @@ export async function adminListUsers() {
     mustChangePassword: u.mustChangePassword,
     hasBank: bankOf(u) !== null,
     avatar: lookOf(u),
-    /** Phòng đang ở (mỗi người một phòng; admin không ở phòng nào) */
+    /** Phòng đang ở (mỗi người tối đa 1 phòng mỗi loại; admin không ở phòng nào) */
     rooms: u.rooms.map((r) => r.room),
     createdAt: u.createdAt.toISOString(),
   }));

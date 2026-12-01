@@ -1,16 +1,21 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, Group, Loader, Stack, Text } from "@mantine/core";
+import { Alert, Button, Group, Loader, SegmentedControl, Stack, Text } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconAlertTriangle, IconCircleCheck, IconKey } from "@tabler/icons-react";
+import { useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { showError, showSuccess, type ApiError } from "@/client/api";
+import { useCreateMyRoom, useMemberCheckRoomCode, useRoomFeeQuote } from "@/client/rooms/roomFee.api";
 import { useCheckRoomCode, useCreateRoom, useUpdateRoom } from "@/client/rooms/rooms.api";
 import { Field } from "@/components/form/Field";
 import { ResponsiveSheet } from "@/components/ResponsiveSheet";
+import { ROOM_KIND_LABEL, type RoomKind } from "@/lib/draw";
 import { isJoinCodeShape, JOIN_CODE_MAX, JOIN_CODE_MIN, normalizeJoinCode } from "@/lib/joinCode";
+import { formatVnd } from "@/lib/money";
+import { feeVsTea, teaCups } from "@/lib/teaFee";
 import { joinCodeSchema } from "@/server/validators/rooms";
 
 const schema = z.object({
@@ -27,25 +32,32 @@ interface Props {
   /** null = tạo phòng mới */
   room: Room | null;
   onCreated?: (id: number) => void;
+  /** Thành viên tự tạo phòng (có thể phải trả phí mở phòng); không có = admin */
+  member?: boolean;
 }
 
-/** Admin tạo phòng hoặc sửa phòng: tên phòng + mã phòng tự nhập (không trùng phòng khác) */
-export function RoomFormSheet({ opened, onClose, room, onCreated }: Props) {
+/** Tạo phòng (admin, hoặc thành viên tự tạo) hoặc admin sửa phòng: loại + tên + mã phòng tự nhập (không trùng) */
+export function RoomFormSheet({ opened, onClose, room, onCreated, member = false }: Props) {
   return (
     <ResponsiveSheet opened={opened} onClose={onClose} title={room ? "Sửa phòng" : "Tạo phòng mới"}>
-      <RoomForm key={opened ? (room?.id ?? "new") : "closed"} room={room} onDone={onClose} onCreated={onCreated} />
+      <RoomForm key={opened ? (room?.id ?? "new") : "closed"} room={room} onDone={onClose} onCreated={onCreated} member={member} />
     </ResponsiveSheet>
   );
 }
 
-function RoomForm({ room, onDone, onCreated }: { room: Room | null; onDone: () => void; onCreated?: (id: number) => void }) {
+function RoomForm({ room, onDone, onCreated, member }: { room: Room | null; onDone: () => void; onCreated?: (id: number) => void; member: boolean }) {
+  const [kind, setKind] = useState<RoomKind>("BILL");
+  const quote = useRoomFeeQuote(member && !room);
+  const fee = quote.data?.amount ?? 0;
   const methods = useForm<Values, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: { name: room?.name ?? "", joinCode: room?.joinCode ?? "" },
   });
   const code = normalizeJoinCode(useWatch({ control: methods.control, name: "joinCode" }) ?? "");
   const [debounced] = useDebouncedValue(code, 300);
-  const check = useCheckRoomCode(debounced, room?.id);
+  const adminCheck = useCheckRoomCode(member ? "" : debounced, room?.id);
+  const memberCheck = useMemberCheckRoomCode(member ? debounced : "");
+  const check = member ? memberCheck : adminCheck;
   const result = check.data?.joinCode === code ? check.data : undefined;
 
   // Mã trùng (server báo 409) → hiện lỗi ngay dưới ô mã phòng
@@ -56,6 +68,14 @@ function RoomForm({ room, onDone, onCreated }: { room: Room | null; onDone: () =
   const create = useCreateRoom({
     onSuccess: ({ id }) => {
       showSuccess("Đã tạo phòng — gửi mã phòng cho mọi người nhé");
+      onDone();
+      onCreated?.(id);
+    },
+    onError,
+  });
+  const createMine = useCreateMyRoom({
+    onSuccess: ({ id, approved }) => {
+      showSuccess(approved ? "Đã tạo phòng — gửi mã phòng cho mọi người nhé" : "Đã tạo phòng — quét mã mời app ly trà sữa là phòng mở nhé");
       onDone();
       onCreated?.(id);
     },
@@ -75,14 +95,31 @@ function RoomForm({ room, onDone, onCreated }: { room: Room | null; onDone: () =
       return;
     }
     if (room) update.mutate({ id: room.id, name, joinCode });
-    else create.mutate({ name, joinCode });
+    else if (member) createMine.mutate({ kind, name, joinCode });
+    else create.mutate({ name, joinCode, kind });
   });
 
   return (
     <FormProvider {...methods}>
       <form onSubmit={submit}>
         <Stack gap="md">
-          <Field type="text" name="name" label="Tên phòng" placeholder="Phòng Kỹ thuật, Hội trà sữa tầng 3…" autoFocus={!room} />
+          {!room && (
+            <Stack gap={6}>
+              <Text size="sm" fw={600}>
+                Loại phòng
+              </Text>
+              <SegmentedControl
+                fullWidth
+                value={kind}
+                onChange={(v) => setKind(v as RoomKind)}
+                data={(["BILL", "DRAW"] as const).map((k) => ({ value: k, label: ROOM_KIND_LABEL[k] }))}
+              />
+              <Text size="xs" c="dimmed">
+                {kind === "BILL" ? "Chụp hoá đơn, chia tiền, quét mã trả nhau." : "Soạn bộ bài, mỗi người bốc lần lượt trên máy mình."}
+              </Text>
+            </Stack>
+          )}
+          <Field type="text" name="name" label="Tên phòng" placeholder={kind === "DRAW" ? "Bốc thăm quà Noel, Tất niên phòng KD…" : "Phòng Kỹ thuật, Hội trà sữa tầng 3…"} autoFocus={!room} />
           <Field
             type="text"
             name="joinCode"
@@ -93,8 +130,15 @@ function RoomForm({ room, onDone, onCreated }: { room: Room | null; onDone: () =
             leftSection={<IconKey size={18} />}
             transform={normalizeJoinCode}
           />
-          <Button type="submit" loading={create.isPending || update.isPending} disabled={result?.available === false}>
-            {room ? "Lưu" : "Tạo phòng"}
+          {member && !room && fee > 0 && (
+            <Alert color="brand" radius="lg" title={`Phí mở phòng ${formatVnd(fee)}, ${feeVsTea(fee)}`}>
+              Trả một lần cho cả phòng, coi như mời người làm app {teaCups(fee)} để có thêm động lực làm trò mới. Tạo xong quét mã QR để trả, admin nhận được là
+              phòng mở.
+              {kind === "DRAW" && " Trong lúc chờ vẫn soạn bộ bài được."}
+            </Alert>
+          )}
+          <Button type="submit" loading={create.isPending || createMine.isPending || update.isPending} disabled={result?.available === false}>
+            {room ? "Lưu" : member && fee > 0 ? `Tạo phòng · ${formatVnd(fee)}` : "Tạo phòng"}
           </Button>
         </Stack>
       </form>

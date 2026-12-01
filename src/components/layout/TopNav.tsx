@@ -1,13 +1,14 @@
 "use client";
 
-import { ActionIcon, Box, Button, Container, Group, Indicator, Menu, Text, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Box, Button, Container, Group, Menu, Text, UnstyledButton } from "@mantine/core";
 import { IconCamera, IconChevronDown } from "@tabler/icons-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { IMe } from "@/client/auth/auth.type";
-import { useGetNotifications } from "@/client/notifications/notifications.api";
 import { BrandMark } from "./BrandMark";
-import { ADMIN_NAV_ITEMS, NAV_ITEMS } from "./navItems";
+import { ADMIN_NAV_ITEMS, desktopNav } from "./navItems";
+import { useNavRooms } from "./useNavRooms";
+import { NotificationBell } from "./NotificationBell";
 import classes from "./TopNav.module.css";
 
 /**
@@ -16,8 +17,8 @@ import classes from "./TopNav.module.css";
  */
 export function TopNav({ me }: { me: IMe }) {
   const pathname = usePathname();
-  const unread = useGetNotifications().data?.unread ?? 0;
   const adminActive = ADMIN_NAV_ITEMS.some((item) => pathname.startsWith(item.href));
+  const navItems = desktopNav(useNavRooms());
 
   return (
     <div className={classes.bar}>
@@ -32,17 +33,14 @@ export function TopNav({ me }: { me: IMe }) {
             </Box>
           </UnstyledButton>
           <Group gap={2} wrap="nowrap">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const active = item.match(pathname);
-              const count = item.badge ? unread : 0;
               return (
-                <Indicator key={item.href} disabled={count === 0} label={count} size={16} offset={4} color="red">
-                  <Link href={item.href} className={classes.link} data-active={active || undefined}>
-                    <Text span size="sm" fw={active ? 700 : 500}>
-                      {item.label}
-                    </Text>
-                  </Link>
-                </Indicator>
+                <Link key={item.href} href={item.href} className={classes.link} data-active={active || undefined}>
+                  <Text span size="sm" fw={active ? 700 : 500}>
+                    {item.label}
+                  </Text>
+                </Link>
               );
             })}
             {me.role === "ADMIN" && (
@@ -67,12 +65,15 @@ export function TopNav({ me }: { me: IMe }) {
               </Menu>
             )}
           </Group>
+          <Group gap="sm" wrap="nowrap">
+          <NotificationBell />
           <Button component={Link} href="/bills/new" leftSection={<IconCamera size={18} />} visibleFrom="md" style={{ flexShrink: 0 }}>
             Chụp hoá đơn
           </Button>
           <ActionIcon component={Link} href="/bills/new" size="lg" radius="xl" aria-label="Chụp hoá đơn" hiddenFrom="md">
             <IconCamera size={18} />
           </ActionIcon>
+          </Group>
         </Group>
       </Container>
     </div>

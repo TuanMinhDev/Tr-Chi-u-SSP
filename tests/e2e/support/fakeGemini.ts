@@ -9,13 +9,14 @@ import { CLOUD } from "./env";
  *   key Gemini chứa "BUSY" → 503 model quá tải (gọi đọc hoá đơn; kiểm tra key vẫn được);
  *   key Gemini chứa "SLOW" → trả lời sau 5 giây (giả hàng chờ Google kẹt);
  *   key OpenRouter chứa "POLICY" → tài khoản chưa cho dùng model miễn phí.
- * - Nội dung trả về đặt trước qua POST /__scenario { bill, ride }.
+ * - Nội dung trả về đặt trước qua POST /__scenario { bill, ride, cards } (cards: lá bài AI viết cho phòng bốc thăm).
  * - GET /__calls: các key đã được gọi theo thứ tự (để kiểm tra xoay vòng key, Gemini trước OpenRouter).
  * - GET /__last: lần gọi OpenRouter gần nhất (model, số ảnh, stream) để kiểm tra app gửi đúng.
  */
 export interface Scenario {
   bill: object;
   ride: object;
+  cards: string[];
 }
 
 export const DEFAULT_SCENARIO: Scenario = {
@@ -32,6 +33,7 @@ export const DEFAULT_SCENARIO: Scenario = {
     extras: [],
   },
   ride: { service: "GrabCar", amount: 60000, from: "Văn phòng", to: "Phê La" },
+  cards: ["Hát một câu bài bất kỳ", "Kể một chuyện vui trong tuần", "Mời cả bàn một vòng trà sữa"],
 };
 
 /** Model OpenRouter giả: một model đọc được ảnh (mặc định của app) + một model chỉ đọc chữ */
@@ -138,8 +140,10 @@ export function startFakeGemini(port: number) {
         return json(404, { error: { code: 404, message: "No endpoints found that support image input" } });
       }
       const isRide = content.some((c) => c.text?.includes("chuyến xe"));
+      const isDeck = content.some((c) => c.text?.includes("lá bài"));
       // Model miễn phí hay bọc JSON trong ```json … ``` → app phải tự gỡ
-      const text = "```json\n" + JSON.stringify(isRide ? scenario.ride : scenario.bill) + "\n```";
+      const answer = isDeck ? { cards: scenario.cards } : isRide ? scenario.ride : scenario.bill;
+      const text = "```json\n" + JSON.stringify(answer) + "\n```";
       if (!parsed.stream) return json(200, { choices: [{ message: { role: "assistant", content: text } }] });
       res.writeHead(200, { "Content-Type": "text/event-stream" });
       res.write(": OPENROUTER PROCESSING\n\n");
@@ -176,7 +180,11 @@ export function startFakeGemini(port: number) {
       for (let i = 0; i < text.length; i += size) res.write(`data: ${JSON.stringify(candidate(text.slice(i, i + size)))}\r\n\r\n`);
       return res.end();
     }
-    if (url.includes(":generateContent")) return json(200, candidate(JSON.stringify(scenario.ride)));
+    if (url.includes(":generateContent")) {
+      // Một lần gọi không stream: viết lá bài (phòng bốc thăm) hoặc đọc hoá đơn xe
+      const answer = body.includes("lá bài") ? { cards: scenario.cards } : scenario.ride;
+      return json(200, candidate(JSON.stringify(answer)));
+    }
     return json(404, { error: { code: 404, message: "not found", status: "NOT_FOUND" } });
   });
 

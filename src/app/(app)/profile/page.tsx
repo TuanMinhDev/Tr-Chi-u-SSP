@@ -3,24 +3,20 @@
 import { Badge, Button, Card, Group, Image, NavLink, Stack, Text } from "@mantine/core";
 import {
   IconAlertTriangle,
-  IconCalendarMonth,
-  IconChartBar,
   IconChevronRight,
-  IconHistory,
   IconKey,
   IconLogout,
   IconRobot,
   IconUsers,
+  IconUserEdit,
   IconUsersGroup,
 } from "@tabler/icons-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useGetMe, useLogout } from "@/client/auth/auth.api";
-import { historyHref } from "@/components/history/HistoryScreen";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { BankLogo } from "@/components/BankLogo";
 import { MyAvatar } from "@/components/profile/MyAvatar";
-import { ProfileForm } from "@/components/profile/ProfileForm";
 import { Section } from "@/components/Section";
 
 const ADMIN_LINKS = [
@@ -30,15 +26,9 @@ const ADMIN_LINKS = [
   { href: "/admin/ai", label: "Cài đặt AI", description: "Key Gemini, OpenRouter đọc hoá đơn", icon: IconRobot },
 ];
 
-const MY_LINKS = [
-  {
-    href: (meId: number) => historyHref({ userId: meId }),
-    label: "Lịch sử của tôi",
-    description: "Hoá đơn đã chụp, tiền đã trả / đã nhận theo ngày giờ",
-    icon: IconHistory,
-  },
-  { href: () => "/calendar", label: "Lịch uống", description: "Mỗi ngày uống gì, xem theo tháng", icon: IconCalendarMonth },
-  { href: () => "/stats", label: "Thống kê", description: "Tiêu bao nhiêu, món & quán hay gọi, xếp hạng", icon: IconChartBar },
+const ACCOUNT_LINKS = [
+  { href: "/profile/edit", label: "Sửa hồ sơ", description: "Họ tên, biệt danh, số điện thoại, tài khoản ngân hàng", icon: IconUserEdit },
+  { href: "/change-password", label: "Đổi mật khẩu", description: "Đặt mật khẩu mới", icon: IconKey },
 ];
 
 export default function ProfilePage() {
@@ -90,11 +80,11 @@ export default function ProfilePage() {
         )}
 
         <Card p={4}>
-          {MY_LINKS.map((link) => (
+          {ACCOUNT_LINKS.map((link) => (
             <NavLink
-              key={link.label}
+              key={link.href}
               component={Link}
-              href={link.href(me.id)}
+              href={link.href}
               label={link.label}
               description={link.description}
               leftSection={<link.icon size={20} />}
@@ -103,8 +93,6 @@ export default function ProfilePage() {
             />
           ))}
         </Card>
-
-        <ProfileForm me={me} />
 
         {me.role === "ADMIN" && (
           <Section title="Quản trị">
@@ -125,14 +113,9 @@ export default function ProfilePage() {
           </Section>
         )}
 
-        <Group grow>
-          <Button component={Link} href="/change-password" variant="default" leftSection={<IconKey size={18} />}>
-            Đổi mật khẩu
-          </Button>
-          <Button variant="light" color="red" leftSection={<IconLogout size={18} />} loading={logout.isPending} onClick={() => logout.mutate()}>
-            Đăng xuất
-          </Button>
-        </Group>
+        <Button variant="light" color="red" leftSection={<IconLogout size={18} />} loading={logout.isPending} onClick={() => logout.mutate()}>
+          Đăng xuất
+        </Button>
       </Stack>
     </Stack>
   );

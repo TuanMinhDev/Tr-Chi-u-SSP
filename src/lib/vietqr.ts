@@ -41,7 +41,9 @@ export interface VietQrInput {
 
 /** Link ảnh mã VietQR (img.vietqr.io, miễn phí) — quét bằng app ngân hàng là điền sẵn số tiền + nội dung */
 export function vietQrUrl({ bin, accountNo, accountName, amount, note }: VietQrInput): string {
-  const query = new URLSearchParams({ addInfo: note, accountName });
+  const query = new URLSearchParams({ addInfo: note });
+  // Chưa có tên chủ tài khoản thì bỏ trống — app ngân hàng tự hiện tên thật khi quét
+  if (accountName) query.set("accountName", accountName);
   if (amount > 0) query.set("amount", String(amount));
   return `https://img.vietqr.io/image/${encodeURIComponent(bin)}-${encodeURIComponent(accountNo)}-compact2.png?${query}`;
 }

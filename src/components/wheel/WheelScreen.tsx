@@ -23,9 +23,11 @@ export function WheelScreen() {
 
   return (
     <Stack gap="md">
-      <PageHeader title="Vòng quay" subtitle="Cả phòng góp ý, quay là ai cũng thấy" backHref="/" />
+      <PageHeader title="Vòng quay" subtitle="Cả phòng góp ý, quay là ai cũng thấy" backHref="/rooms" />
       <QueryState query={rooms}>
-        {(list) => {
+        {(all) => {
+          // Vòng quay "uống gì" thuộc phòng chia tiền
+          const list = all.filter((r) => r.kind === "BILL");
           if (list.length === 0) {
             return isAdmin ? (
               <EmptyState icon={<IconUsersGroup size={28} />} title="Chưa có phòng nào" description="Tạo phòng ở tab Phòng rồi quay cùng mọi người." />

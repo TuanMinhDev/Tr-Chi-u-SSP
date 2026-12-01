@@ -6,11 +6,12 @@ import { IconDots, IconKey, IconLink, IconLock, IconLockOpen, IconShield, IconSh
 import { useState } from "react";
 import { showSuccess } from "@/client/api";
 import { useGetMe } from "@/client/auth/auth.api";
+import { useGetRooms } from "@/client/rooms/rooms.api";
 import { useGetAdminUsers, useUpdateUser } from "@/client/users/users.api";
 import type { IAdminUser } from "@/client/users/users.type";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { QueryState } from "@/components/QueryState";
-import { copyText } from "@/lib/copyText";
+import { shareRegisterLink } from "@/components/room/shareRegisterLink";
 import { ResetPasswordSheet } from "./ResetPasswordSheet";
 
 /** Admin quản lý tài khoản (mọi người tự đăng ký): đổi quyền, khoá, đặt lại mật khẩu */
@@ -20,10 +21,8 @@ export function MembersScreen() {
   const [resetting, setResetting] = useState<IAdminUser | null>(null);
   const update = useUpdateUser({ onSuccess: () => showSuccess("Đã cập nhật") });
 
-  const copyRegisterLink = () => {
-    copyText(`Đăng ký Trà Chiều SSP 🍵: ${window.location.origin}/register`);
-    showSuccess("Đã chép link đăng ký — gửi vào nhóm Zalo nhé");
-  };
+  // Link đăng ký kèm mã phòng nào: người mở link đăng ký xong là vào thẳng phòng đó, không phải nhập mã
+  const rooms = (useGetRooms().data ?? []).filter((r) => r.joinCode && r.approved && !r.archived);
 
   return (
     <Stack gap="md">
@@ -31,13 +30,29 @@ export function MembersScreen() {
         title="Thành viên"
         backHref="/profile"
         actions={
-          <Button size="sm" variant="light" leftSection={<IconLink size={16} />} onClick={copyRegisterLink}>
-            Link đăng ký
-          </Button>
+          <Menu position="bottom-end" shadow="md" radius="md">
+            <Menu.Target>
+              <Button size="sm" variant="light" leftSection={<IconLink size={16} />}>
+                Link đăng ký
+              </Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Label>Kèm mã phòng — đăng ký xong vào thẳng phòng</Menu.Label>
+              {rooms.map((r) => (
+                <Menu.Item key={r.id} onClick={() => shareRegisterLink(r.joinCode, r.name)}>
+                  {r.name} · {r.joinCode}
+                </Menu.Item>
+              ))}
+              <Menu.Divider />
+              <Menu.Item c="dimmed" onClick={() => shareRegisterLink(null)}>
+                Không kèm mã phòng
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
         }
       />
       <Text size="sm" c="dimmed" mt={-8}>
-        Mọi người tự đăng ký bằng số điện thoại. Đăng ký xong, thêm họ vào phòng ở mục Phòng.
+        Mọi người tự đăng ký bằng số điện thoại. Gửi link đăng ký kèm mã phòng thì ô mã phòng tự điền, đăng ký xong vào thẳng phòng.
       </Text>
       <QueryState query={users}>
         {(list) => (

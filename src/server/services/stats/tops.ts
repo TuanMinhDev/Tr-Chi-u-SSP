@@ -1,7 +1,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../prisma";
-import { mergeItems } from "../drinkHistory";
+import { bestSpelling, mergeItems } from "../drinkHistory";
 import { withPerson } from "./scope";
 
 /** Số dòng mỗi danh sách "hay gọi nhất" */
@@ -30,13 +30,19 @@ export async function topShops(bills: Prisma.BillWhereInput, userId?: number) {
     select: { title: true, total: true, shares: { where: { userId: userId ?? 0 }, select: { amount: true } } },
   });
 
-  const shops = new Map<string, { name: string; bills: number; spent: number }>();
+  // Tên hiển thị = cách viết hay dùng nhất (không lấy dòng đầu: database không hứa thứ tự → lúc "Phúc Long" lúc "phúc long")
+  const shops = new Map<string, { spellings: Map<string, number>; bills: number; spent: number }>();
   for (const row of rows) {
     const name = row.title.trim();
     const key = name.toLowerCase();
-    const prev = shops.get(key) ?? { name, bills: 0, spent: 0 };
-    const spent = userId ? (row.shares[0]?.amount ?? 0) : row.total;
-    shops.set(key, { name: prev.name, bills: prev.bills + 1, spent: prev.spent + spent });
+    const shop = shops.get(key) ?? { spellings: new Map<string, number>(), bills: 0, spent: 0 };
+    shop.spellings.set(name, (shop.spellings.get(name) ?? 0) + 1);
+    shop.bills += 1;
+    shop.spent += userId ? (row.shares[0]?.amount ?? 0) : row.total;
+    shops.set(key, shop);
   }
-  return [...shops.values()].sort((a, b) => b.bills - a.bills || b.spent - a.spent).slice(0, TOP);
+  return [...shops.values()]
+    .map(({ spellings, bills, spent }) => ({ name: bestSpelling(spellings), bills, spent }))
+    .sort((a, b) => b.bills - a.bills || b.spent - a.spent)
+    .slice(0, TOP);
 }

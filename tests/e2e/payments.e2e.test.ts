@@ -286,3 +286,28 @@ describe("UC28 Thông báo", () => {
     expect((await b.client.get("/notifications")).data.unread).toBe(0);
   });
 });
+
+describe("UC44 Nhắc người còn nợ", () => {
+  it("TC44.1 người trả quán nhắc → người nợ có thông báo; nhắc lại ngay → 409; quá 12 giờ thì nhắc lại được", async () => {
+    const bill = await fourWay("Nhắc 44");
+    const r = await payer.client.post("/payments/remind", { userId: d.id });
+    expect(r.status).toBe(200);
+    expect(await notified(d.client, "ChuQuan nhắc bạn trả")).toBe(true);
+
+    const again = await payer.client.post("/payments/remind", { userId: d.id });
+    expect(again.status).toBe(409);
+    expect(again.error?.code).toBe("REMIND_TOO_SOON");
+    const summary = (await payer.client.get("/payments/summary")).data as { toReceive: { billId: number; user: { id: number }; remindedAt: string | null }[] };
+    expect(summary.toReceive.find((s) => s.billId === bill.id && s.user.id === d.id)?.remindedAt).toBeTruthy();
+
+    await db.billShare.updateMany({ where: { userId: d.id, bill: { payerId: payer.id } }, data: { remindedAt: new Date(Date.now() - 13 * 3_600_000) } });
+    expect((await payer.client.post("/payments/remind", { userId: d.id })).status).toBe(200);
+  });
+
+  it("TC44.2 không ai nợ mình → 400; không tự nhắc mình", async () => {
+    const none = await d.client.post("/payments/remind", { userId: payer.id });
+    expect(none.status).toBe(400);
+    expect(none.error?.code).toBe("NOTHING_TO_REMIND");
+    expect((await payer.client.post("/payments/remind", { userId: payer.id })).status).toBe(400);
+  });
+});

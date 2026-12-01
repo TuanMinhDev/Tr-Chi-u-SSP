@@ -7,7 +7,7 @@ import { badRequest, conflict, forbidden, notFound } from "../http";
 import { prisma } from "../prisma";
 import { autoConfirmIfDue } from "./autoConfirm";
 import { cleanupImagesIfDue } from "./imageCleanup";
-import { matchMember } from "@/lib/nameMatch";
+import { isGrabSelf, matchMember } from "@/lib/nameMatch";
 import { scanBill, type ScanProgress } from "./billScan";
 import { billDetailInclude, billListInclude, canViewBill, toBillDetail, toBillSummary } from "./billView";
 import { deleteImages, prepareImage, readImage, saveImage } from "./images";
@@ -56,7 +56,8 @@ export async function finishBillScan(user: User, prep: PreparedScan, onProgress:
   const members = prep.room.members;
   const items = (read?.items ?? []).map((item) => ({
     ...item,
-    memberId: item.personName ? matchMember(item.personName, members) : null,
+    // Thẻ "Bạn" là chính người chụp đơn (nếu họ ở trong phòng); tên khác thì ghép với thành viên phòng
+    memberId: !item.personName ? null : isGrabSelf(item.personName) ? (prep.room.isMember ? user.id : null) : matchMember(item.personName, members),
   }));
   const participants = new Set<number>(prep.room.isMember ? [user.id] : []);
   for (const item of items) if (item.memberId) participants.add(item.memberId);

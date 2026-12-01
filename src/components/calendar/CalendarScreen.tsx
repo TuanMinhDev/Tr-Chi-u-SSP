@@ -44,7 +44,7 @@ export function CalendarScreen({ initial }: { initial: CalendarPick }) {
 
   return (
     <Stack gap="md">
-      <PageHeader title="Lịch uống" subtitle="Mỗi ô là một ngày có uống — bấm để xem chi tiết" />
+      <PageHeader title="Lịch uống" subtitle="Mỗi ô là một ngày có uống — bấm để xem chi tiết" backHref="/rooms" />
       <PersonFilter value={userId} onChange={choose} />
 
       <QueryState query={calendar} loader={<Skeleton height={360} radius="xl" />}>

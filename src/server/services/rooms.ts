@@ -1,8 +1,10 @@
 import "server-only";
-import type { Prisma, User } from "@prisma/client";
+import type { Prisma, RoomKind, User } from "@prisma/client";
+import { ROOM_KIND_LABEL } from "@/lib/draw";
 import { badRequest, conflict, notFound } from "../http";
 import { prisma } from "../prisma";
 import type { CreateRoomInput, UpdateRoomInput } from "../validators/rooms";
+import { removeFromActiveGame } from "./draw/members";
 import { ensureJoinCodes } from "./roomJoin";
 import { bankOf, lookOf } from "./users";
 
@@ -28,7 +30,7 @@ export const roomInclude = {
 type RoomRow = Prisma.RoomGetPayload<{ include: typeof roomInclude }>;
 
 /** Thành viên đang hoạt động của phòng (người bị khoá thì ẩn) */
-export function toRoomMembers(room: { members: { user: Prisma.UserGetPayload<typeof memberUser> }[] }) {
+export function toRoomMembers(room: { ownerId?: number | null; members: { user: Prisma.UserGetPayload<typeof memberUser> }[] }) {
   return room.members
     .filter((m) => m.user.active)
     .map(({ user }) => ({
@@ -38,6 +40,8 @@ export function toRoomMembers(room: { members: { user: Prisma.UserGetPayload<typ
       hasBank: bankOf(user) !== null,
       bankBin: user.bankBin,
       isAdmin: user.role === "ADMIN",
+      /** Chủ phòng: mời người ra khỏi phòng được */
+      isOwner: user.id === room.ownerId,
       avatar: lookOf(user),
     }));
 }
@@ -49,6 +53,15 @@ function toRoom(room: RoomRow, viewer: User) {
     name: room.name,
     description: room.description,
     archived: room.archived,
+    /** BILL chia tiền hoá đơn · DRAW bốc thăm */
+    kind: room.kind,
+    /** Phòng đã mở (admin tạo, hoặc admin đã xác nhận nhận phí mở phòng) */
+    approved: room.approvedAt !== null,
+    feeAmount: room.feeAmount,
+    feeClaimed: room.feeClaimedAt !== null,
+    /** Chủ phòng (null = chưa có, chờ admin phong): mời người ra khỏi phòng, sửa mọi lá bài */
+    ownerId: room.ownerId,
+    isOwner: room.ownerId !== null && room.ownerId === viewer.id,
     /** Mã vào phòng — người mới nhập lúc đăng ký là vào thẳng phòng */
     joinCode: room.joinCode,
     members,
@@ -68,7 +81,7 @@ export async function listRooms(viewer: User) {
     orderBy: { name: "asc" },
   });
   return Promise.all(
-    rooms.map(async (r) => ({ ...toRoom(r, viewer), openBillCount: r._count.bills, favorites: await favoriteItems(r.id) })),
+    rooms.map(async (r) => ({ ...toRoom(r, viewer), openBillCount: r._count.bills, favorites: r.kind === "BILL" ? await favoriteItems(r.id) : {} })),
   );
 }
 
@@ -98,9 +111,11 @@ export async function getRoom(viewer: User, id: number) {
   return result;
 }
 
-/** Phòng dùng được để tạo hoá đơn: chưa lưu trữ, người tạo là thành viên (admin tạo ở phòng nào cũng được) */
+/** Phòng dùng được để tạo hoá đơn: phòng chia tiền, đã mở, chưa lưu trữ, người tạo là thành viên (admin: phòng nào cũng được) */
 export async function assertCanCreateBillIn(viewer: User, roomId: number) {
   const room = await getRoom(viewer, roomId);
+  if (room.kind !== "BILL") throw badRequest("Phòng bốc thăm không chia tiền hoá đơn — chọn phòng chia tiền", "ROOM_NOT_BILL");
+  if (!room.approved) throw badRequest("Phòng đang chờ admin xác nhận phí mở phòng", "ROOM_PENDING");
   if (room.archived) throw badRequest("Phòng đã lưu trữ, không tạo hoá đơn mới được");
   return room;
 }
@@ -117,11 +132,13 @@ export async function adminListRooms(viewer: User) {
 
 /** Admin tạo phòng: tên + mã phòng tự nhập (không trùng). Admin không là thành viên phòng. */
 export async function createRoom(admin: User, input: CreateRoomInput) {
-  const memberIds = await validMemberIds(input.memberIds);
+  const memberIds = await validMemberIds(input.memberIds, input.kind);
   await assertCodeFree(input.joinCode);
   const room = await prisma.room.create({
     data: {
       name: input.name,
+      kind: input.kind,
+      approvedAt: new Date(),
       joinCode: input.joinCode,
       description: input.description || null,
       createdById: admin.id,
@@ -134,15 +151,15 @@ export async function createRoom(admin: User, input: CreateRoomInput) {
 export async function updateRoom(id: number, input: UpdateRoomInput) {
   const room = await findRoomOrThrow(id);
   if (input.joinCode) await assertCodeFree(input.joinCode, id);
-  // Mở lại phòng đã lưu trữ: thành viên cũ có thể đã vào phòng khác (mỗi người một phòng)
+  // Mở lại phòng đã lưu trữ: thành viên cũ có thể đã vào phòng khác cùng loại (mỗi loại một phòng)
   if (input.archived === false && room.archived) {
     const busy = await prisma.roomMember.findMany({
-      where: { roomId: id, user: { rooms: { some: { roomId: { not: id }, room: { archived: false } } } } },
+      where: { roomId: id, user: { rooms: { some: { roomId: { not: id }, room: { archived: false, kind: room.kind } } } } },
       select: { user: { select: { displayName: true } } },
     });
     if (busy.length > 0) {
       throw conflict(
-        `${busy.map((b) => b.user.displayName).join(", ")} đang ở phòng khác — bỏ họ khỏi phòng này hoặc phòng kia trước khi mở lại (mỗi người một phòng)`,
+        `${busy.map((b) => b.user.displayName).join(", ")} đang ở phòng ${ROOM_KIND_LABEL[room.kind].toLowerCase()} khác — bỏ họ khỏi phòng này hoặc phòng kia trước khi mở lại (mỗi người một phòng mỗi loại)`,
         "ROOM_MEMBER_BUSY",
       );
     }
@@ -159,14 +176,17 @@ export async function updateRoom(id: number, input: UpdateRoomInput) {
  * admin còn sót trong phòng thì bị bỏ ra (admin không ở phòng nào).
  */
 export async function setRoomMembers(id: number, ids: number[]) {
-  await findRoomOrThrow(id);
-  const memberIds = await validMemberIds(ids, id);
-  await prisma.$transaction([
-    prisma.roomMember.deleteMany({
-      where: { roomId: id, OR: [{ userId: { notIn: memberIds }, user: { active: true } }, { user: { role: "ADMIN" } }] },
-    }),
-    prisma.roomMember.createMany({ data: memberIds.map((userId) => ({ roomId: id, userId })), skipDuplicates: true }),
-  ]);
+  const room = await findRoomOrThrow(id);
+  const memberIds = await validMemberIds(ids, room.kind, id);
+  const leaving = { roomId: id, OR: [{ userId: { notIn: memberIds }, user: { active: true } }, { user: { role: "ADMIN" as const } }] };
+  await prisma.$transaction(async (tx) => {
+    const removed = (await tx.roomMember.findMany({ where: leaving, select: { userId: true } })).map((m) => m.userId);
+    await tx.roomMember.deleteMany({ where: leaving });
+    await tx.roomMember.createMany({ data: memberIds.map((userId) => ({ roomId: id, userId })), skipDuplicates: true });
+    // Bỏ chủ phòng ra → phòng tạm chưa có chủ phòng; phòng bốc thăm đang chơi thì bỏ họ khỏi thứ tự lượt
+    if (room.ownerId !== null && removed.includes(room.ownerId)) await tx.room.update({ where: { id }, data: { ownerId: null } });
+    if (room.kind === "DRAW") await removeFromActiveGame(tx, room, removed);
+  });
 }
 
 async function findRoomOrThrow(id: number) {
@@ -177,23 +197,23 @@ async function findRoomOrThrow(id: number) {
 
 /**
  * Người được thêm vào phòng: đang hoạt động, không phải admin (admin không ở phòng nào),
- * và chưa ở phòng khác (mỗi người một phòng — dữ liệu vẫn nhiều-nhiều để sau này mở rộng).
+ * và chưa ở phòng khác CÙNG LOẠI (mỗi người tối đa 1 phòng chia tiền + 1 phòng bốc thăm).
  */
-async function validMemberIds(ids: number[], roomId?: number) {
+async function validMemberIds(ids: number[], kind: RoomKind, roomId?: number) {
   const unique = [...new Set(ids)];
   const users = await prisma.user.findMany({
     where: { id: { in: unique }, active: true },
     select: {
       displayName: true,
       role: true,
-      rooms: { where: { room: { archived: false }, ...(roomId ? { roomId: { not: roomId } } : {}) }, select: { room: { select: { name: true } } } },
+      rooms: { where: { room: { archived: false, kind }, ...(roomId ? { roomId: { not: roomId } } : {}) }, select: { room: { select: { name: true } } } },
     },
   });
   if (users.length !== unique.length) throw badRequest("Có thành viên không tồn tại hoặc đã bị khoá");
   const admin = users.find((u) => u.role === "ADMIN");
   if (admin) throw badRequest(`${admin.displayName} là admin — admin không ở phòng nào`);
   const busy = users.find((u) => u.rooms.length > 0);
-  if (busy) throw badRequest(`${busy.displayName} đang ở ${busy.rooms[0].room.name} — mỗi người chỉ ở một phòng`);
+  if (busy) throw badRequest(`${busy.displayName} đang ở ${busy.rooms[0].room.name} — mỗi người chỉ ở một phòng ${ROOM_KIND_LABEL[kind].toLowerCase()}`);
   return unique;
 }
 
@@ -204,7 +224,7 @@ async function codeOwner(joinCode: string, exceptRoomId?: number) {
 }
 
 /** Mã phòng không được trùng với phòng khác */
-async function assertCodeFree(joinCode: string, exceptRoomId?: number) {
+export async function assertCodeFree(joinCode: string, exceptRoomId?: number) {
   const owner = await codeOwner(joinCode, exceptRoomId);
   if (owner) throw conflict(`Mã ${joinCode} đã có ${owner.name} dùng — nhập mã khác`, "ROOM_CODE_TAKEN");
 }

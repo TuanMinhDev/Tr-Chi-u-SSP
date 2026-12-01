@@ -5,8 +5,6 @@ import type { historyPeople, personSummary } from "@/server/services/historySumm
 import type { HistoryKind } from "@/server/validators/history";
 
 export type { HistoryKind };
-/** Mục trên màn Lịch sử: 3 loại hoạt động + "Đã uống" (ai uống gì mỗi ngày) */
-export type HistoryTab = HistoryKind | "drinks";
 export type IHistoryPage = Awaited<ReturnType<typeof getHistory>>;
 export type IHistoryEntry = IHistoryPage["entries"][number];
 export type IHistoryBillEntry = Extract<IHistoryEntry, { source: "bill" }>;
@@ -26,10 +24,10 @@ export type ICalendarDay = ICalendarMonth["days"][number];
 export interface HistoryFilter {
   /** null = mọi người */
   userId: number | null;
-  kind: HistoryTab;
+  kind: HistoryKind;
   /** Xem từ ngày này trở về trước ("2026-11-20"), null = từ hôm nay */
   until: string | null;
 }
 
-/** Bộ lọc của danh sách hoạt động (không gồm mục "Đã uống") */
-export type ActivityFilter = Omit<HistoryFilter, "kind"> & { kind: HistoryKind };
+/** Bộ lọc của danh sách hoạt động */
+export type ActivityFilter = HistoryFilter;

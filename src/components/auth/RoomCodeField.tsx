@@ -1,12 +1,33 @@
 "use client";
 
-import { Card, Group, Loader, Text, TextInput } from "@mantine/core";
+import { Alert, Card, Group, Loader, Text, TextInput } from "@mantine/core";
 import { IconAlertTriangle, IconCircleCheck, IconKey } from "@tabler/icons-react";
 import { useDebouncedValue } from "@mantine/hooks";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { useLookupRoom } from "@/client/rooms/rooms.api";
 import { isJoinCodeShape, JOIN_CODE_MAX, JOIN_CODE_MIN, normalizeJoinCode } from "@/lib/joinCode";
+
+/** Mã phòng gắn ở cuối link mời (…/register?code=TRACHIEUSSP) */
+function codeFromLink(): string {
+  if (typeof window === "undefined") return "";
+  return normalizeJoinCode(new URLSearchParams(window.location.search).get("code") ?? "").slice(0, JOIN_CODE_MAX);
+}
+
+/**
+ * Mở trang Đăng ký từ link mời: báo ngay đầu trang là được mời vào phòng nào (ô mã phòng ở cuối form đã điền sẵn).
+ * Lần vẽ đầu chưa có kết quả tra phòng nên server và trình duyệt vẽ giống nhau (không lệch hydrate).
+ */
+export function RoomInviteBanner() {
+  const [code] = useState(codeFromLink);
+  const lookup = useLookupRoom(code);
+  if (!lookup.data) return null;
+  return (
+    <Alert color="teal" radius="lg" icon={<IconCircleCheck size={18} />} title={`Bạn được mời vào ${lookup.data.name}`}>
+      Mã phòng {code} đã điền sẵn — đăng ký xong là vào thẳng phòng, không cần nhập mã.
+    </Alert>
+  );
+}
 
 /**
  * Ô mã phòng (không bắt buộc) lúc đăng ký. Gõ xong (mã đúng dạng) thì hỏi server và hiện tên phòng.
@@ -20,8 +41,8 @@ export function RoomCodeField() {
   const settled = code === debounced && isJoinCodeShape(code);
 
   useEffect(() => {
-    const fromLink = new URLSearchParams(window.location.search).get("code");
-    if (fromLink) setValue("roomCode", normalizeJoinCode(fromLink).slice(0, JOIN_CODE_MAX));
+    const fromLink = codeFromLink();
+    if (fromLink) setValue("roomCode", fromLink);
   }, [setValue]);
 
   let hint = <Text size="xs" c="dimmed">Bỏ trống cũng được, admin sẽ thêm bạn vào phòng.</Text>;

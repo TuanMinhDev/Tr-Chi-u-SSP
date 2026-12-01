@@ -40,6 +40,8 @@ export const paymentsApis = {
     return api.post<ApiResponse<{ count: number; total: number }>>("/shares/claim-many", form, { timeout: 60_000 });
   },
   reject: ({ id, reason }: RejectPayload) => api.post<ApiResponse<null>>(paymentsUri.share(id, "reject"), { reason }),
+  /** Người trả quán nhắc một người còn nợ */
+  remind: ({ userId }: { userId: number; name: string }) => api.post<ApiResponse<{ remindedAt: string }>>("/payments/remind", { userId }),
   disputes: () => api.get<ApiResponse<IDispute[]>>(paymentsUri.disputes),
   resolve: async ({ id, paidAmount, reason, image }: ResolvePayload) => {
     const form = new FormData();
@@ -85,6 +87,8 @@ export const useShareAction = (cb?: MutationCallbacks<{ id: number; action: Shar
 export const useClaimShare = (cb?: MutationCallbacks<ClaimPayload>) => useShareMutation(paymentsApis.claim, cb);
 /** Trả gộp mọi khoản đang nợ cùng một người (một lần chuyển khoản tổng) */
 export const useClaimMany = (cb?: MutationCallbacks<ClaimManyPayload>) => useShareMutation(paymentsApis.claimMany, cb);
+/** "Nhắc" một người còn nợ mình (12 giờ một lần) */
+export const useRemindDebtor = (cb?: MutationCallbacks<{ userId: number; name: string }>) => useShareMutation(paymentsApis.remind, cb);
 /** "Chưa nhận được" */
 export const useRejectShare = (cb?: MutationCallbacks<RejectPayload>) => useShareMutation(paymentsApis.reject, cb);
 /** Admin xử lý: số tiền thực nhận + lý do + ảnh */

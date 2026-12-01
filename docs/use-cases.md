@@ -15,6 +15,13 @@ App chia tiền khi cả nhóm uống trà chiều: một người trả quán, 
 - **Còn nợ = phải trả − đã trả.** Lớn hơn 0 là còn nợ, bằng 0 là xong, nhỏ hơn 0 là người trả quán phải hoàn lại.
 - Báo đã trả mà người trả quán không bấm gì trong **2 ngày** thì app tự duyệt.
 
+**Bố cục app (từ 30/11/2026)** — 4 tab + nút chụp ở giữa, chia theo việc:
+- **Trang chủ**: chỉ việc tiền (số dư, cần trả gộp theo người nhận, chờ người khác trả, hoàn tiền).
+- **Hoá đơn**: 3 mục là 3 trang — Hoá đơn (`/bills`, 50 hoá đơn gần nhất, lọc Tất cả / Tôi còn nợ / Tôi trả quán / Nháp, gom theo tháng) · Hoạt động (`/history`) · Thống kê (`/stats`).
+- **Nhóm** (`/rooms`): bàn trà, 3 ô Vòng quay / Lịch uống / Thống kê, mã phòng, thành viên.
+- **Tôi**: hồ sơ + mã QR, Sửa hồ sơ (`/profile/edit`), Đổi mật khẩu, Quản trị (admin), Đăng xuất.
+- **Thông báo** là chuông ở đầu trang (điện thoại: ở trang gốc của mỗi tab; máy tính: trên menu), không còn là tab. Mục "Đã uống" của Lịch sử đã bỏ — `/history?kind=drinks` tự chuyển sang Lịch uống.
+
 Mỗi trường hợp test có mã `TCxx.y`. Test tự động nằm ở `tests/` (logic thuần) và `tests/e2e/` (gọi API của app thật). Tên test bắt đầu bằng đúng mã này.
 
 ---
@@ -139,6 +146,7 @@ Mỗi trường hợp test có mã `TCxx.y`. Test tự động nằm ở `tests/
 | TC13.1 | Nhập tay | Nháp; người tạo là người trả quán và có trong danh sách tham gia |
 | TC13.2 | Quét đơn thường | Có sự kiện tiến độ rồi `done`; nháp có tên quán, ngày, tổng in, các món |
 | TC13.3 | Quét đơn hàng nhóm Grab | Mỗi người một dòng; tên trên Grab tự ghép với thành viên, kể cả tên thật trùng chữ xưng hô ("Anh Lê" → Lê Văn Anh), bỏ chữ "(Trưởng nhóm)". Hai người giống hệt nhau thì không tự ghép, để người tạo chọn. Có giá gạch → lưu giá gạch + giá nhỏ để hiện; tiền chia = số Grab chia sẵn trên thẻ người đó (không có thẻ thì = giá nhỏ) |
+| TC13.3b | Thẻ "Bạn" trên đơn nhóm Grab | Ghép vào chính người chụp đơn (nếu người đó ở trong phòng) |
 | TC13.4 | AI lỗi / không có key | Vẫn tạo nháp kèm thông báo lỗi để nhập tay |
 | TC13.5 | Đủ 6 ảnh / quá 6 ảnh / không có ảnh | 6 ảnh → nháp; quá 6 hoặc không có → 400 |
 | TC13.6 | Người chưa ở phòng tạo hoá đơn | 404 |
@@ -416,6 +424,59 @@ Xem theo **tháng** hoặc **năm** (nút Tháng / Năm + ‹ ›, không tiến
 | TC39.3 | Theo năm | Biểu đồ 12 tháng của năm, tổng cả năm |
 | TC39.4 | Bảng xếp hạng | Đúng thứ tự cả 3 bảng; người báo trả trước đứng trên ở bảng trả nợ nhanh |
 | TC39.5 | Kỳ sai / thiếu kỳ / người ngoài phòng | 400; xem số của người ngoài phòng → 404; người ngoài phòng không thấy số của phòng |
+
+### UC40 · Phòng có loại, thành viên tự tạo phòng (phí mở phòng)
+Mỗi phòng thuộc một loại: **Chia tiền hoá đơn** (BILL) hoặc **Bốc thăm** (DRAW). Mỗi người ở tối đa **một phòng mỗi loại** (1 chia tiền + 1 bốc thăm); admin không ở phòng nào. Thành viên tự tạo phòng ở tab Nhóm (loại, tên, mã). Admin đặt **phí mở phòng** (Nhóm › Phí mở phòng; **mặc định 30.000đ**, 0 = miễn phí) và **tài khoản nhận phí** (mặc định BIDV 5180783890, admin bấm "Đổi" để sửa ngân hàng / số TK / tên chủ TK). Câu chữ quy phí ra ly trà sữa ("chưa tới một ly trà sữa", "mời người làm app một ly trà sữa nhé"). Có phí thì phòng **chờ duyệt**: người tạo quét mã VietQR, bấm "Tôi đã chuyển"; admin bấm "Đã nhận, mở phòng". Phòng chờ duyệt: chưa ai vào bằng mã được, chưa chơi / chưa tạo hoá đơn được, người tạo vẫn soạn bộ bài được. Phòng bốc thăm không tạo hoá đơn được.
+
+Thanh tab dưới (điện thoại) theo phòng mình ở: chỉ chia tiền → Trang chủ · Hoá đơn · chụp · Nhóm · Tôi; chỉ bốc thăm → Trang chủ · Bốc bài · Nhóm · Tôi; cả hai → Trang chủ · Bốc bài · chụp · Nhóm · Tôi (Hoá đơn vào từ Trang chủ). Trang chủ có ảnh nền bàn trà: ly trà (chia tiền), mỗi người một lá bài (bốc thăm), hoặc cả hai.
+
+| Mã | Trường hợp | Kết quả đúng |
+|---|---|---|
+| TC40.1 | Phí 0, thành viên tạo phòng bốc thăm | Mở ngay, người tạo ở trong phòng, vẫn giữ phòng chia tiền |
+| TC40.2 | Tạo / vào thêm phòng bốc thăm thứ hai | 400 `ALREADY_IN_ROOM` |
+| TC40.3 | Có phí | Phòng chờ duyệt; vào bằng mã → 400; bắt đầu ván → 400 `ROOM_PENDING`; người khác xem phí → 403; báo đã chuyển → admin thấy trong danh sách chờ; thành viên duyệt → 403; admin duyệt → vào bằng mã được |
+| TC40.4 | Tạo hoá đơn trong phòng bốc thăm | 400 `ROOM_NOT_BILL` |
+| TC40.5 | Phí / tài khoản mặc định, admin đổi tài khoản | Chưa đặt → 30.000đ, BIDV 5180783890; ngân hàng sai → 400; thành viên đổi → 403; admin đổi → tên chủ TK viết hoa không dấu |
+
+### UC41 · Bộ bài (cả phòng cùng soạn)
+Mỗi lá một dòng nội dung (tối đa 200 ký tự, 200 lá). **Ai trong phòng cũng thêm lá được** trong một khung "Thêm lá bài": **tự gõ** (Enter xuống lá mới, dán nhiều dòng thì mỗi dòng một lá) hoặc **AI viết** theo chủ đề (dùng key Gemini / OpenRouter trong Cài đặt AI). Mọi lá nằm chung một danh sách, sửa thẳng trong ô và tick lá muốn thêm. Lá trống / trùng / na ná lá đã có (không phân biệt hoa thường, dấu câu; ≥ 75% số từ giống nhau) bị đánh dấu và không thêm. AI viết lá khác hẳn các lá đã có trong bộ và các lá đang soạn ("Viết thêm 10 lá khác"). Màn Bộ bài tự cập nhật mỗi 3 giây: lá người khác vừa thêm hiện ngay. Mỗi lá ghi ai thêm; **người thêm sửa / xoá lá của mình, chủ phòng (và admin) sửa được mọi lá**.
+
+| Mã | Trường hợp | Kết quả đúng |
+|---|---|---|
+| TC41.1 | Thêm nhiều lá | Lá trống, trùng bỏ qua; trả số lá thêm / bỏ qua |
+| TC41.2 | Thành viên thường / người ngoài | Thành viên thêm được lá; sửa / xoá lá người khác → 403, lá mình → được; chủ phòng xoá được lá thành viên; người ngoài → 404 |
+| TC41.3 | Sửa, xoá một lá | Nội dung chuẩn hoá khoảng trắng; sửa thành lá trùng → 400 `CARD_DUPLICATE`; xoá xong bớt một lá |
+| TC41.4 | AI viết | Bỏ số đầu dòng, lá trùng / na ná bộ, lá đang soạn (`exclude`) và trùng nhau; chưa thêm vào bộ; thành viên thường nhờ được, người ngoài → 404 |
+
+### UC42 · Bốc thăm theo lượt (6 người, 6 máy)
+Bắt đầu ván: bộ bài trộn ngẫu nhiên, người bấm đi trước rồi tới mọi người theo thứ tự vào phòng. Tới lượt ai thì máy người đó **chạm vào lá bài để bốc**; bốc xong **lượt tự chuyển**, người kế được báo. Lá vừa bốc lật ra trên mọi máy, chân lá ghi **người đã thêm lá đó** (avatar + "Minh thêm lá này", lưu lúc bốc nên lá bị xoá sau vẫn còn tên); phải chờ **4 giây** (DRAW_REVEAL_MS) mới bốc tiếp được để cả bàn kịp xem. Người tới lượt bấm **Xáo bài** được (trộn lại các lá còn lại, mọi máy chạy hiệu ứng xáo). Hết lá thì xong ván. Chủ phòng / admin / người bắt đầu ván kết thúc ván sớm được. **Lịch sử bốc** (trang riêng, nút "Lịch sử"): theo người hoặc theo lượt, chọn ván cũ, ai trong phòng cũng xem. Màn bốc hỏi máy chủ mỗi 1,5 giây.
+
+| Mã | Trường hợp | Kết quả đúng |
+|---|---|---|
+| TC42.1 | Bắt đầu ván | Người bấm đi trước; người khác bốc → 403; bắt đầu lần nữa → 409 `DRAW_IN_PROGRESS` |
+| TC42.2 | Bốc | Lượt tự chuyển, người kế có thông báo; lá vừa bốc kèm người thêm lá (máy khác cũng thấy); bốc tiếp ngay → 409 `DRAW_BUSY` |
+| TC42.3 | Xáo, bốc lá cuối | Chỉ người tới lượt xáo; xáo không đổi số lá; bốc lá cuối → ván xong |
+| TC42.4 | Lịch sử | Theo lượt mới trước; theo người đúng thứ tự lượt; người ngoài → 404 |
+| TC42.5 | Kết thúc ván sớm | Chỉ chủ phòng / người bắt đầu ván |
+
+### UC43 · Chủ phòng
+Mỗi phòng một **chủ phòng**. Thành viên tự tạo phòng là chủ phòng; phòng admin tạo chưa có chủ phòng cho tới khi admin phong. Chủ phòng (và admin) **mời người ra khỏi phòng** (nút ⋯ cạnh tên trong mục "Ai ở trong phòng"); người bị mời ra có thông báo, vẫn xem được hoá đơn cũ mình tham gia. Phòng bốc thăm đang có ván: người bị mời ra được bỏ khỏi thứ tự lượt, đang tới lượt họ thì chuyển cho người kế (có thông báo), số lá đã bốc giữ nguyên, lá họ đã bốc vẫn ở lịch sử. **Admin phong** một người đang ở trong phòng làm chủ phòng (chủ cũ thành thành viên thường; cả hai có thông báo). Chủ phòng bốc thăm sửa được mọi lá và kết thúc ván. Admin bỏ chủ phòng ra khỏi phòng → phòng chưa có chủ phòng.
+
+| Mã | Trường hợp | Kết quả đúng |
+|---|---|---|
+| TC43.1 | Người tự tạo phòng | Là chủ phòng; mọi người thấy nhãn "Chủ phòng" |
+| TC43.2 | Mời người đang tới lượt ra giữa ván | Lượt chuyển người kế (có thông báo), số lá đã bốc giữ nguyên; người bị mời có thông báo, không vào phòng được nữa |
+| TC43.3 | Không đủ quyền | Thành viên thường → 403; tự mời mình → 400 `KICK_SELF`; người đã ra → 404 |
+| TC43.4 | Admin phong chủ phòng | Không phải admin → 403; người ngoài phòng → 400 `NOT_MEMBER`; quyền chuyển sang người mới; mời chủ cũ ra thì lá họ đã bốc vẫn ở lịch sử |
+| TC43.5 | Admin bỏ chủ phòng khỏi phòng | Phòng chưa có chủ phòng |
+
+### UC44 · Nhắc người còn nợ
+Trang chủ › "Chờ người khác trả bạn": mỗi người còn khoản chưa báo chuyển có nút **Nhắc**. Bấm → người đó nhận thông báo "Minh nhắc bạn trả 60.500đ (Phúc Long) — vào Trang chủ bấm Thanh toán là xong". Mỗi người tối đa **1 lần / 12 giờ** (REMIND_COOLDOWN_HOURS); trong lúc chờ hiện "Đã nhắc lúc …". Khoản đã báo chuyển không nhắc.
+
+| Mã | Trường hợp | Kết quả đúng |
+|---|---|---|
+| TC44.1 | Nhắc | Người nợ có thông báo; nhắc lại ngay → 409 `REMIND_TOO_SOON`; quá 12 giờ nhắc lại được |
+| TC44.2 | Không có gì để nhắc | Không ai nợ mình → 400 `NOTHING_TO_REMIND`; tự nhắc mình → 400 |
 
 ### UC33 · Bảo mật chung
 | Mã | Trường hợp | Kết quả đúng |

@@ -8,14 +8,22 @@ import { useJoinRoom } from "@/client/rooms/rooms.api";
 import { EmptySeatsIllustration } from "@/components/illustrations/Illustrations";
 import { isJoinCodeShape, JOIN_CODE_MAX, normalizeJoinCode } from "@/lib/joinCode";
 
-/** Người chưa ở phòng nào: hình bàn trà ghế trống + ô nhập mã phòng (không có mã thì chờ admin thêm) */
-export function JoinRoomCard() {
+/**
+ * Người chưa ở phòng nào: hình bàn trà ghế trống + ô nhập mã phòng (không có mã thì chờ admin thêm).
+ * `formOnly`: chỉ ô nhập mã (vd người đã ở một phòng muốn vào thêm phòng loại khác).
+ */
+export function JoinRoomCard({ formOnly = false, onJoined }: { formOnly?: boolean; onJoined?: () => void }) {
   const [code, setCode] = useState("");
-  const join = useJoinRoom({ onSuccess: (r) => showSuccess(`Đã vào ${r.name}`) });
+  const join = useJoinRoom({
+    onSuccess: (r) => {
+      showSuccess(`Đã vào ${r.name}`);
+      onJoined?.();
+    },
+  });
 
   return (
     <Stack gap="md">
-      <Card>
+      {!formOnly && <Card>
         <Stack gap={6} align="center" ta="center">
           <EmptySeatsIllustration />
           <Text fw={700} size="lg">
@@ -25,7 +33,7 @@ export function JoinRoomCard() {
             Admin đã được báo. Khi được thêm vào phòng, hoá đơn và số tiền cần trả sẽ hiện ở đây.
           </Text>
         </Stack>
-      </Card>
+      </Card>}
       <Card>
         <form
           onSubmit={(e) => {

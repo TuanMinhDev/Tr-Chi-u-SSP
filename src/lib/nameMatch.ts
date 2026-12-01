@@ -16,6 +16,11 @@ function withoutHonorifics(parts: string[]): string[] {
   return rest.length > 0 ? rest : parts;
 }
 
+/** Thẻ "Bạn" trên đơn hàng nhóm Grab = chủ máy chụp đơn (so có dấu: "Bân" là tên người khác) */
+export function isGrabSelf(name: string): boolean {
+  return name.normalize("NFC").trim().toLowerCase() === "bạn";
+}
+
 export interface MatchCandidate {
   id: number;
   fullName: string;

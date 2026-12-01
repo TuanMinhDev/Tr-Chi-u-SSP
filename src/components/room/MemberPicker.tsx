@@ -9,17 +9,20 @@ interface Props {
   onChange: (ids: number[]) => void;
   /** Phòng đang sửa — người ở phòng này vẫn chọn được */
   roomId?: number;
+  /** Loại phòng đang sửa — người đã ở phòng khác CÙNG LOẠI thì không chọn được */
+  kind?: "BILL" | "DRAW";
 }
 
 /**
  * Admin chọn thành viên phòng: tài khoản đang hoạt động, không phải admin (admin không ở phòng nào),
- * và chưa ở phòng khác (mỗi người một phòng).
+ * và chưa ở phòng khác cùng loại (mỗi người 1 phòng chia tiền + 1 phòng bốc thăm).
  */
-export function MemberPicker({ value, onChange, roomId }: Props) {
+export function MemberPicker({ value, onChange, roomId, kind }: Props) {
   const users = useGetAdminUsers();
   if (users.isPending) return <Loader size="sm" />;
   const candidates = (users.data ?? []).filter((u) => u.active && u.role !== "ADMIN");
-  const busy = candidates.filter((u) => u.rooms.some((r) => r.id !== roomId));
+  const busyRoom = (u: (typeof candidates)[number]) => u.rooms.find((r) => r.id !== roomId && (!kind || r.kind === kind));
+  const busy = candidates.filter((u) => busyRoom(u));
   const active = candidates.filter((u) => !busy.includes(u));
   const allSelected = active.length > 0 && active.every((u) => value.includes(u.id));
 
@@ -51,7 +54,7 @@ export function MemberPicker({ value, onChange, roomId }: Props) {
       )}
       {busy.length > 0 && (
         <Text size="xs" c="dimmed">
-          Đang ở phòng khác (mỗi người một phòng): {busy.map((u) => `${u.displayName} · ${u.rooms[0]?.name}`).join(", ")}
+          Đang ở phòng khác cùng loại (mỗi người một phòng mỗi loại): {busy.map((u) => `${u.displayName} · ${busyRoom(u)?.name}`).join(", ")}
         </Text>
       )}
     </Stack>

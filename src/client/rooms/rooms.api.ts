@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isJoinCodeShape } from "@/lib/joinCode";
 import { api, showError, type ApiResponse, type MutationCallbacks } from "../api";
+import { GET_DRAW, GET_DRAW_HISTORY } from "../draw/draw.api";
 import type {
   CreateRoomPayload,
   IAdminRoom,
@@ -22,6 +23,8 @@ const roomsUri = {
   adminList: "/admin/rooms",
   adminDetail: (id: number) => `/admin/rooms/${id}`,
   adminMembers: (id: number) => `/admin/rooms/${id}/members`,
+  adminOwner: (id: number) => `/admin/rooms/${id}/owner`,
+  member: (id: number, userId: number) => `/rooms/${id}/members/${userId}`,
   adminCodeCheck: "/admin/rooms/code-check",
   join: "/rooms/join",
   lookup: "/rooms/lookup",
@@ -38,6 +41,11 @@ export const roomsApis = {
   checkCode: (code: string, roomId?: number) =>
     api.get<ApiResponse<IRoomCodeCheck>>(roomsUri.adminCodeCheck, { params: { code, roomId } }),
   join: (code: string) => api.post<ApiResponse<{ roomId: number; name: string }>>(roomsUri.join, { code }),
+  /** Chủ phòng / admin mời một người ra khỏi phòng */
+  kick: ({ roomId, userId }: { roomId: number; userId: number }) => api.delete<ApiResponse<{ name: string }>>(roomsUri.member(roomId, userId)),
+  /** Admin phong một người làm chủ phòng */
+  setOwner: ({ roomId, userId }: { roomId: number; userId: number }) =>
+    api.put<ApiResponse<{ name: string }>>(roomsUri.adminOwner(roomId), { userId }),
   lookup: (code: string) => api.get<ApiResponse<IRoomLookup>>(roomsUri.lookup, { params: { code } }),
 };
 
@@ -96,6 +104,25 @@ export function useSetRoomMembers(cb?: MutationCallbacks) {
     onError: cb?.onError ?? showError,
   });
 }
+
+/** Đổi người trong phòng / chủ phòng: tải lại phòng và bàn bốc (thứ tự lượt có thể đổi) */
+function useRoomPeopleMutation<V>(fn: (vars: V) => Promise<{ data: ApiResponse<{ name: string }> }>, cb?: MutationCallbacks<{ name: string }>) {
+  const invalidate = useInvalidateRooms();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (res) => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: [GET_DRAW] });
+      qc.invalidateQueries({ queryKey: [GET_DRAW_HISTORY] });
+      cb?.onSuccess?.(res.data.data);
+    },
+    onError: cb?.onError ?? showError,
+  });
+}
+
+export const useKickMember = (cb?: MutationCallbacks<{ name: string }>) => useRoomPeopleMutation(roomsApis.kick, cb);
+export const useSetRoomOwner = (cb?: MutationCallbacks<{ name: string }>) => useRoomPeopleMutation(roomsApis.setOwner, cb);
 
 /** Xem trước mã phòng (lúc đăng ký, chưa đăng nhập): mã đúng dạng mới hỏi server */
 export function useLookupRoom(code: string) {

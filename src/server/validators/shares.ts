@@ -13,6 +13,9 @@ export const claimSchema = z.object({
 
 export type ClaimMethod = z.infer<typeof claimSchema>["method"];
 
+/** Người trả quán nhắc một người còn nợ mình */
+export const remindSchema = z.object({ userId: z.coerce.number({ error: "Chọn người cần nhắc" }).int().positive("Chọn người cần nhắc") });
+
 /** Trả gộp mọi khoản đang nợ cùng một người (multipart: shareIds "12,15" + method [+ image]) — mỗi khoản báo đúng phần còn nợ */
 export const claimManySchema = z.object({
   shareIds: z

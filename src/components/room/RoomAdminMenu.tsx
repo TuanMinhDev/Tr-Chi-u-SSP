@@ -30,7 +30,7 @@ export function RoomAdminMenu({ room }: { room: IRoomDetail }) {
         </Menu.Dropdown>
       </Menu>
       <RoomFormSheet opened={editOpened} onClose={edit.close} room={room} />
-      <RoomMembersSheet opened={membersOpened} onClose={members.close} roomId={room.id} memberIds={room.members.filter((m) => !m.isAdmin).map((m) => m.id)} />
+      <RoomMembersSheet opened={membersOpened} onClose={members.close} roomId={room.id} kind={room.kind} memberIds={room.members.filter((m) => !m.isAdmin).map((m) => m.id)} />
     </>
   );
 }

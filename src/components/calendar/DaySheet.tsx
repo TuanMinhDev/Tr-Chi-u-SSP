@@ -1,10 +1,8 @@
 "use client";
 
-import { Button, Stack } from "@mantine/core";
-import { IconCup, IconHistory } from "@tabler/icons-react";
-import Link from "next/link";
+import { Stack } from "@mantine/core";
+import { IconCup } from "@tabler/icons-react";
 import { useGetDrinkDay } from "@/client/history/history.api";
-import { historyHref } from "@/components/history/HistoryScreen";
 import { DrinkBillCard } from "@/components/history/drinks/DrinkBillCard";
 import { EmptyState } from "@/components/EmptyState";
 import { CardSkeleton, QueryState } from "@/components/QueryState";
@@ -36,16 +34,6 @@ export function DaySheet({ opened, day, today, userId, meId, onClose }: Props) {
               <EmptyState icon={<IconCup size={28} />} title="Không có hoá đơn" description="Hoá đơn ngày này có thể vừa bị xoá." />
             ) : (
               list.map((bill) => <DrinkBillCard key={bill.id} bill={bill} meId={meId} />)
-            )}
-            {day && (
-              <Button
-                component={Link}
-                href={historyHref({ userId, kind: "drinks", until: day })}
-                variant="light"
-                leftSection={<IconHistory size={18} />}
-              >
-                Xem trong Lịch sử
-              </Button>
             )}
           </Stack>
         )}

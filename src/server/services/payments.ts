@@ -58,6 +58,8 @@ export async function paymentSummary(viewer: User) {
     amount: s.amount - s.paidAmount,
     claimAmount: s.claimAmount,
     status: s.status,
+    /** Lần gần nhất mình bấm "Nhắc" người này (giới hạn REMIND_COOLDOWN_HOURS giờ một lần) */
+    remindedAt: s.remindedAt?.toISOString() ?? null,
     user: s.user,
   }));
   const refundsToSend = refundOut.map((s) => {

@@ -1,19 +1,31 @@
 "use client";
 
 import { Box, Button, Card, Divider, Group, Stack, Text } from "@mantine/core";
-import { IconCheck, IconChevronRight, IconReceipt } from "@tabler/icons-react";
+import { IconBellRinging, IconCheck, IconChevronRight, IconReceipt } from "@tabler/icons-react";
 import Link from "next/link";
 import { Fragment } from "react";
 import { showSuccess } from "@/client/api";
-import { useShareAction } from "@/client/payments/payments.api";
+import { useRemindDebtor, useShareAction } from "@/client/payments/payments.api";
 import type { IToReceive } from "@/client/payments/payments.type";
 import { UserAvatar } from "@/components/avatar/UserAvatar";
 import { Flash } from "@/components/Flash";
-import { formatDate } from "@/lib/date";
+import { REMIND_COOLDOWN_HOURS } from "@/lib/constants";
+import { formatDate, formatDateTime } from "@/lib/date";
 import { formatVnd, sum } from "@/lib/money";
 import { ShareStatusBadge } from "../bill/StatusBadge";
 
 type Person = { user: IToReceive["user"]; items: IToReceive[]; total: number; claimed: boolean };
+
+/**
+ * Nhắc được không: còn khoản chưa báo chuyển và chưa nhắc trong REMIND_COOLDOWN_HOURS giờ.
+ * Trả "ready" (hiện nút Nhắc), thời điểm đã nhắc (hiện "Đã nhắc …"), hoặc null (không cần nhắc).
+ */
+function remindState(person: Person, now: number): "ready" | string | null {
+  const open = person.items.filter((i) => i.status !== "CLAIMED");
+  if (open.length === 0) return null;
+  const last = Math.max(0, ...open.map((i) => (i.remindedAt ? Date.parse(i.remindedAt) : 0)));
+  return now - last < REMIND_COOLDOWN_HOURS * 3_600_000 ? new Date(last).toISOString() : "ready";
+}
 
 /** Gom các khoản theo người nợ: ai đã báo "đã chuyển" lên đầu, rồi người nợ nhiều hơn */
 function byPerson(items: IToReceive[]): Person[] {
@@ -35,11 +47,14 @@ function byPerson(items: IToReceive[]): Person[] {
  */
 export function ToReceiveList({ items }: { items: IToReceive[] }) {
   const action = useShareAction({ onSuccess: () => showSuccess("Đã xác nhận nhận tiền") });
+  const remind = useRemindDebtor({ onSuccess: ({ name }) => showSuccess(`Đã nhắc ${name} — ${name} sẽ nhận được thông báo`) });
+  const now = Date.now();
 
   return (
     <Stack gap="sm" className="tc-stagger">
       {byPerson(items).map((person) => {
         const many = person.items.length > 1;
+        const reminder = remindState(person, now);
         return (
           <Card key={person.user.id} padding="sm">
             <Group justify="space-between" wrap="nowrap" gap="sm">
@@ -52,6 +67,26 @@ export function ToReceiveList({ items }: { items: IToReceive[] }) {
                   <Text size="xs" c="dimmed">
                     Nợ bạn {person.items.length} hoá đơn
                   </Text>
+                  {reminder === "ready" ? (
+                    <Button
+                      mt={4}
+                      size="compact-xs"
+                      variant="light"
+                      color="orange"
+                      radius="xl"
+                      leftSection={<IconBellRinging size={14} />}
+                      loading={remind.isPending && remind.variables?.userId === person.user.id}
+                      onClick={() => remind.mutate({ userId: person.user.id, name: person.user.displayName })}
+                    >
+                      Nhắc
+                    </Button>
+                  ) : (
+                    reminder && (
+                      <Text size="xs" c="dimmed" mt={2}>
+                        Đã nhắc lúc {formatDateTime(reminder)}
+                      </Text>
+                    )
+                  )}
                 </div>
               </Group>
               <Stack gap={0} align="flex-end">

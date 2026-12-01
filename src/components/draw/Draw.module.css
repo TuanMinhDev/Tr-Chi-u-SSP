@@ -1,0 +1,209 @@
+/* Xấp bài bốc thăm: lá trên thẳng + 2 lá sau nghiêng (−7° / +5°), cam nâu trơn, viền trắng.
+   Hiệu ứng: "thở" khi chờ chạm, xáo (2 lá văng ra hai bên rồi gom lại), lật lá ra mặt chữ. */
+
+.deck {
+  position: relative;
+  width: min(232px, 62vw);
+  aspect-ratio: 5 / 7;
+  perspective: 1100px;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.deck[data-mode="tap"] {
+  cursor: pointer;
+}
+
+.deck[data-mode="wait"] {
+  opacity: 0.8;
+}
+
+.deck:focus-visible {
+  outline: 3px solid var(--mantine-color-brand-6);
+  outline-offset: 8px;
+  border-radius: 26px;
+}
+
+.card {
+  position: absolute;
+  inset: 0;
+  border-radius: 24px;
+  border: 5px solid #fff;
+  background: #c25e22;
+  box-shadow: 0 8px 20px rgba(123, 58, 15, 0.3);
+}
+
+.left {
+  transform: rotate(-7deg) translate(-21px, 9px);
+}
+
+.right {
+  transform: rotate(5deg) translate(15px, 3px);
+}
+
+.top {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.75s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.side {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  border-radius: 24px;
+  background: #fff;
+  border: 1px solid #e9dccf;
+  box-shadow: 0 14px 30px rgba(123, 58, 15, 0.25);
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: left;
+  transform: rotateY(180deg);
+}
+
+.faceWho {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mantine-color-brand-7);
+}
+
+/* Chân lá: người thêm lá (avatar + tên) bên trái, số lượt bên phải */
+.faceFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+.faceAuthor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--mantine-color-brand-9);
+}
+
+.faceAuthor > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.faceText {
+  font-size: clamp(18px, 5.6vw, 23px);
+  font-weight: 800;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+
+.deck[data-revealed] .top {
+  transform: translateY(-14px) rotateY(180deg) scale(1.06);
+}
+
+.deck[data-revealed] .left,
+.deck[data-revealed] .right {
+  opacity: 0.55;
+  transition: opacity 0.5s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deck[data-mode="tap"]:not([data-revealed]):not([data-shuffling]) .top {
+    animation: breathe 2.6s ease-in-out infinite;
+  }
+  .deck[data-mode="wait"]:not([data-revealed]):not([data-shuffling]) .top {
+    animation: bob 3s ease-in-out infinite;
+  }
+  .deck[data-shuffling] .left {
+    animation: shuffleLeft 0.95s cubic-bezier(0.45, 0, 0.3, 1);
+  }
+  .deck[data-shuffling] .right {
+    animation: shuffleRight 0.95s cubic-bezier(0.45, 0, 0.3, 1);
+  }
+  .deck[data-shuffling] .top {
+    animation: shuffleTop 0.95s cubic-bezier(0.45, 0, 0.3, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top {
+    transition: none;
+  }
+}
+
+@keyframes breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes shuffleLeft {
+  0% { transform: rotate(-7deg) translate(-21px, 9px); }
+  30% { transform: rotate(-20deg) translate(-118px, 18px); }
+  62% { transform: rotate(6deg) translate(8px, -6px); }
+  100% { transform: rotate(-7deg) translate(-21px, 9px); }
+}
+
+@keyframes shuffleRight {
+  0% { transform: rotate(5deg) translate(15px, 3px); }
+  30% { transform: rotate(18deg) translate(116px, 10px); }
+  62% { transform: rotate(-5deg) translate(-8px, -10px); }
+  100% { transform: rotate(5deg) translate(15px, 3px); }
+}
+
+@keyframes shuffleTop {
+  0% { transform: none; }
+  30% { transform: translateY(-34px) rotate(-4deg); }
+  62% { transform: translateY(10px) rotate(3deg); }
+  100% { transform: none; }
+}
+
+/* Hàng avatar theo thứ tự lượt: người đang tới lượt có vòng viền + nhịp sáng */
+.turn {
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--app-bg), 0 0 0 6px var(--mantine-color-brand-6);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .turn {
+    animation: turnPulse 1.8s ease-out infinite;
+  }
+}
+
+@keyframes turnPulse {
+  0% { box-shadow: 0 0 0 3px var(--app-bg), 0 0 0 6px var(--mantine-color-brand-6), 0 0 0 6px rgba(176, 86, 27, 0.45); }
+  100% { box-shadow: 0 0 0 3px var(--app-bg), 0 0 0 6px var(--mantine-color-brand-6), 0 0 0 16px rgba(176, 86, 27, 0); }
+}
+
+/* Lá nhỏ trong lịch sử bốc */
+.mini {
+  flex: 0 0 132px;
+  min-height: 74px;
+  border-radius: 14px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  box-shadow: 0 2px 5px rgba(123, 58, 15, 0.08);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}

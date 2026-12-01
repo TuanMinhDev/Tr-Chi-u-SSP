@@ -47,16 +47,31 @@ const drinkBillInclude = {
 type DrinkBillRow = Prisma.BillGetPayload<{ include: typeof drinkBillInclude }>;
 type DrinkItem = { name: string; portions: number };
 
-/** Gộp món trùng tên (vd hai dòng "Trà đào") thành một, cộng số phần */
+/** Gộp món trùng tên (vd "Trà đào" và "trà đào") thành một, cộng số phần */
 export function mergeItems(items: DrinkItem[]): DrinkItem[] {
-  const merged = new Map<string, DrinkItem>();
+  const merged = new Map<string, { portions: number; spellings: Map<string, number> }>();
   for (const item of items) {
     const name = item.name.trim();
     const key = name.toLowerCase();
-    const prev = merged.get(key);
-    merged.set(key, { name: prev?.name ?? name, portions: (prev?.portions ?? 0) + item.portions });
+    const entry = merged.get(key) ?? { portions: 0, spellings: new Map<string, number>() };
+    entry.portions += item.portions;
+    entry.spellings.set(name, (entry.spellings.get(name) ?? 0) + item.portions);
+    merged.set(key, entry);
   }
-  return [...merged.values()];
+  return [...merged.values()].map(({ portions, spellings }) => ({ name: bestSpelling(spellings), portions }));
+}
+
+const startsUpper = (s: string) => s.charAt(0) !== s.charAt(0).toLowerCase();
+
+/**
+ * Tên hiển thị khi gộp: cách viết nhiều phần nhất; bằng nhau thì ưu tiên viết hoa chữ đầu.
+ * Không phụ thuộc thứ tự database trả về (trước đây lấy dòng đầu tiên nên lúc "Trà" lúc "trà").
+ */
+export function bestSpelling(spellings: Map<string, number>): string {
+  const ranked = [...spellings.entries()].sort(
+    ([a, x], [b, y]) => y - x || Number(startsUpper(b)) - Number(startsUpper(a)) || a.localeCompare(b, "vi"),
+  );
+  return ranked[0][0];
 }
 
 /** Một hoá đơn: từng người uống gì + phần tiền. `onlyUserId` = chỉ giữ dòng của người đó */

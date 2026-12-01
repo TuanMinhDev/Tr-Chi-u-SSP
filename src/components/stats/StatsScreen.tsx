@@ -4,6 +4,7 @@ import { LoadingOverlay, Skeleton, Stack } from "@mantine/core";
 import { useState } from "react";
 import { useGetMe } from "@/client/auth/auth.api";
 import { useGetStats } from "@/client/stats/stats.api";
+import { BillsTabs } from "@/components/bill/BillsTabs";
 import type { CalendarPick } from "@/components/calendar/CalendarScreen";
 import { PersonFilter } from "@/components/history/PersonFilter";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -46,8 +47,9 @@ export function StatsScreen({ initialPick, initialPeriod }: { initialPick: Calen
 
   return (
     <Stack gap="md">
-      <PageHeader title="Thống kê" subtitle="Tiêu bao nhiêu, uống gì, ai bao nhiều nhất" />
+      <PageHeader title="Hoá đơn" subtitle="Tiêu bao nhiêu, uống gì, ai bao nhiều nhất" />
       <Stack gap="sm">
+        <BillsTabs value="/stats" />
         <PeriodPicker value={period} onChange={(p) => update(pick, p)} />
         <PersonFilter value={userId} onChange={choosePerson} />
       </Stack>

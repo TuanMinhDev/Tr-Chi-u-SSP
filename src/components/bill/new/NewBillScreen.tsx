@@ -66,7 +66,9 @@ export function NewBillScreen({ initialRoomId }: { initialRoomId: number | null 
     <Stack gap="md">
       <PageHeader title="Hoá đơn mới" backHref="/" />
       <QueryState query={rooms}>
-        {(list) => {
+        {(all) => {
+          // Hoá đơn chỉ tạo trong phòng chia tiền đã mở (phòng bốc thăm / phòng chờ duyệt phí thì không)
+          const list = all.filter((r) => r.kind === "BILL" && r.approved);
           if (list.length === 0) {
             if (!isAdmin) return <JoinRoomCard />;
             return (

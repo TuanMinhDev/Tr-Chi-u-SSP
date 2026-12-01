@@ -38,7 +38,40 @@ interface Props {
   /** Số người không có chỗ trên bàn (hiện "+N") */
   extra: number;
   selectedId: number | null;
-  onSelect: (id: number) => void;
+  onSelect?: (id: number) => void;
+  /**
+   * Lá bài trên bàn (phòng bốc thăm): "each" = mỗi người một lá thay cho ly (lá ngửa là người tới lượt),
+   * "fan" = giữ ly, thêm xấp bài xoè giữa bàn (người ở cả phòng chia tiền lẫn phòng bốc thăm)
+   */
+  cards?: "each" | "fan";
+  turnUserId?: number | null;
+  /** false = chỉ để trang trí (ảnh nền Trang chủ): không bấm được, trình đọc màn hình đọc một câu tả */
+  interactive?: boolean;
+  /** Câu tả cho trình đọc màn hình khi interactive = false */
+  label?: string;
+}
+
+/** Lá bài nhỏ khung 40×50: úp (cam, viền trắng) hoặc ngửa (ngôi sao — người đang tới lượt) */
+function CardArt({ x, y, rotate = 0, face = false }: { x: number; y: number; rotate?: number; face?: boolean }) {
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${rotate} 20 25)`}>
+      <rect x="2" y="3" width="40" height="50" rx="5" fill="#000" opacity={0.15} />
+      {face ? (
+        <>
+          <rect width="40" height="50" rx="5" fill="#fff" stroke="#e9dccf" />
+          <path d="M20 12l3.2 6.6 7.2 1-5.2 5 1.3 7.2-6.5-3.4-6.5 3.4 1.3-7.2-5.2-5 7.2-1z" fill="#f2c14e" />
+          <rect x="9" y="38" width="22" height="3" rx="1.5" fill="#e3d3c4" />
+        </>
+      ) : (
+        <>
+          <rect width="40" height="50" rx="5" fill="#fff" />
+          <rect x="3" y="3" width="34" height="44" rx="3.5" fill="#c25e22" />
+          <rect x="6.5" y="6.5" width="27" height="37" rx="2.5" fill="none" stroke="#fff" strokeOpacity={0.45} strokeWidth={1.2} />
+          <circle cx="20" cy="25" r="6.5" fill="none" stroke="#fff" strokeOpacity={0.85} strokeWidth={1.6} />
+        </>
+      )}
+    </g>
+  );
 }
 
 interface Table {
@@ -77,7 +110,7 @@ function nameTag(name: string, maxW: number) {
  * Cảnh bàn trà hoạt hình: mỗi người trong phòng là một nhân vật ngồi sau ly món hay gọi, tên ở bảng gỗ.
  * Đông hơn 5 người thì chia 2 bàn để không chật. Chạm (hoặc Enter) vào một người → nhân vật nhảy lên và chọn người đó.
  */
-export function TeaTableScene({ seats, extra, selectedId, onSelect }: Props) {
+export function TeaTableScene({ seats, extra, selectedId, onSelect, cards, turnUserId = null, interactive = true, label }: Props) {
   const [hop, setHop] = useState<number | null>(null);
   useEffect(() => {
     if (hop === null) return;
@@ -88,7 +121,8 @@ export function TeaTableScene({ seats, extra, selectedId, onSelect }: Props) {
   const tables = arrange(seats, extra);
   const height = TOP + tables.length * TABLE_H;
   const pick = (id: number) => {
-    onSelect(id);
+    if (!interactive) return;
+    onSelect?.(id);
     setHop(id);
   };
   const onKey = (id: number) => (e: KeyboardEvent) => {
@@ -99,7 +133,12 @@ export function TeaTableScene({ seats, extra, selectedId, onSelect }: Props) {
   };
 
   return (
-    <svg viewBox={`0 0 ${W} ${height}`} role="group" aria-label="Bàn trà của phòng" style={{ display: "block", width: "100%", height: "auto" }}>
+    <svg
+      viewBox={`0 0 ${W} ${height}`}
+      role={interactive ? "group" : "img"}
+      aria-label={interactive ? "Bàn trà của phòng" : (label ?? "Bàn trà của nhóm")}
+      style={{ display: "block", width: "100%", height: "auto" }}
+    >
       <defs>
         <linearGradient id="tc-wall" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#fdf3ea" />
@@ -136,7 +175,7 @@ export function TeaTableScene({ seats, extra, selectedId, onSelect }: Props) {
             {row > 0 && <rect x="0" y={T - 4} width={W} height="4" fill="#ecc9ae" opacity={0.6} />}
 
             {table.places.map(({ seat: s, cx, index }) => (
-              <g key={s.id} transform={`translate(${cx - 36} ${T + 8})`} className={hop === s.id ? "tc-hop" : undefined} onClick={() => pick(s.id)} style={{ cursor: "pointer" }}>
+              <g key={s.id} transform={`translate(${cx - 36} ${T + 8})`} className={hop === s.id ? "tc-hop" : undefined} onClick={() => pick(s.id)} style={{ cursor: interactive ? "pointer" : undefined }}>
                 <g className="tc-bob" style={{ animationDelay: `${(index * 0.55).toFixed(2)}s` }}>
                   <AvatarFigure look={s.look} blinkDelay={(index * 1.3) % 4} />
                 </g>
@@ -154,12 +193,23 @@ export function TeaTableScene({ seats, extra, selectedId, onSelect }: Props) {
               const on = selectedId === s.id;
               const low = s.drink === "cake" || s.drink === "bowl";
               return (
-                <g key={s.id} className="tc-seat" role="button" tabIndex={0} aria-label={`${s.name}: xem thông tin`} aria-pressed={on} onClick={() => pick(s.id)} onKeyDown={onKey(s.id)} style={{ cursor: "pointer", outline: "none" }}>
+                <g
+                  key={s.id}
+                  className="tc-seat"
+                  {...(interactive
+                    ? { role: "button", tabIndex: 0, "aria-label": `${s.name}: xem thông tin`, "aria-pressed": on, onClick: () => pick(s.id), onKeyDown: onKey(s.id) }
+                    : {})}
+                  style={{ cursor: interactive ? "pointer" : undefined, outline: "none" }}
+                >
                   <rect x={cx - table.slot / 2} y={T} width={table.slot} height="160" fill="transparent" />
-                  <g transform={`translate(${cx - 19} ${T + (low ? 83 : 77)}) scale(0.95)`}>
-                    <DrinkArt kind={s.drink} />
-                  </g>
-                  {s.drink === "tea" && (
+                  {cards === "each" ? (
+                    <CardArt x={cx - 20} y={T + 70} face={s.id === turnUserId} />
+                  ) : (
+                    <g transform={`translate(${cx - 19} ${T + (low ? 83 : 77)}) scale(0.95)`}>
+                      <DrinkArt kind={s.drink} />
+                    </g>
+                  )}
+                  {cards !== "each" && s.drink === "tea" && (
                     <g className="tc-steam" fill="none" stroke="#d6b79a" strokeWidth={1.6} strokeLinecap="round" opacity={0.7}>
                       <path d={`M${cx - 5} ${T + 74}c-2.5-3 2.5-5 0-8.5`} />
                       <path d={`M${cx + 3} ${T + 71}c-2.5-3 2.5-5 0-8.5`} style={{ animationDelay: "1.2s" }} />
@@ -198,6 +248,14 @@ export function TeaTableScene({ seats, extra, selectedId, onSelect }: Props) {
           </g>
         );
       })}
+
+      {cards === "fan" && (
+        <g aria-hidden>
+          <CardArt x={150} y={TOP + 74} rotate={-14} />
+          <CardArt x={160} y={TOP + 70} />
+          <CardArt x={170} y={TOP + 74} rotate={14} face />
+        </g>
+      )}
     </svg>
   );
 }

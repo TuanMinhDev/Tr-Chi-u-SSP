@@ -4,20 +4,18 @@ import { CloseButton, SegmentedControl, Stack, TextInput } from "@mantine/core";
 import { IconCalendar } from "@tabler/icons-react";
 import { useState } from "react";
 import { useGetMe } from "@/client/auth/auth.api";
-import type { HistoryFilter, HistoryTab } from "@/client/history/history.type";
+import type { HistoryFilter, HistoryKind } from "@/client/history/history.type";
+import { BillsTabs } from "@/components/bill/BillsTabs";
 import { todayVn } from "@/lib/date";
 import { PageHeader } from "../layout/PageHeader";
-import { DrinkFeed } from "./drinks/DrinkFeed";
-import { DrinkSummary } from "./drinks/DrinkSummary";
 import { HistoryFeed } from "./HistoryFeed";
 import { PersonFilter } from "./PersonFilter";
 import { PersonSummary } from "./PersonSummary";
 
-const KIND_OPTIONS: { value: HistoryTab; label: string }[] = [
+const KIND_OPTIONS: { value: HistoryKind; label: string }[] = [
   { value: "all", label: "Tất cả" },
   { value: "scan", label: "Hoá đơn" },
   { value: "pay", label: "Trả tiền" },
-  { value: "drinks", label: "Đã uống" },
 ];
 
 /** Link màn Lịch sử theo bộ lọc (bỏ giá trị mặc định cho gọn) */
@@ -31,8 +29,8 @@ export function historyHref({ userId, kind, until }: Partial<HistoryFilter>): st
 }
 
 /**
- * Lịch sử: ai chụp hoá đơn, ai trả tiền cho ai — theo từng ngày, từng giờ; lọc theo người / loại / ngày.
- * Mục "Đã uống": ai uống gì mỗi ngày (theo ngày trên hoá đơn), cùng bộ lọc người / ngày.
+ * Tab Hoá đơn › Hoạt động: ai chụp hoá đơn, ai trả tiền cho ai — theo từng ngày, từng giờ; lọc theo người / loại / ngày.
+ * ("Ai uống gì mỗi ngày" xem ở Lịch uống trong tab Nhóm.)
  */
 export function HistoryScreen({ initial }: { initial: HistoryFilter }) {
   const meId = useGetMe().data?.id ?? 0;
@@ -49,8 +47,8 @@ export function HistoryScreen({ initial }: { initial: HistoryFilter }) {
   return (
     <Stack gap="md">
       <PageHeader
-        title="Lịch sử"
-        subtitle={filter.kind === "drinks" ? "Ai uống gì mỗi ngày" : "Theo từng ngày, từng giờ"}
+        title="Hoá đơn"
+        subtitle="Ai chụp, ai trả, ai duyệt — theo từng ngày"
         actions={
           <TextInput
             type="date"
@@ -69,21 +67,13 @@ export function HistoryScreen({ initial }: { initial: HistoryFilter }) {
       />
 
       <Stack gap="sm">
+        <BillsTabs value="/history" />
         <PersonFilter value={filter.userId} onChange={(userId) => update({ userId })} />
-        <SegmentedControl fullWidth data={KIND_OPTIONS} value={filter.kind} onChange={(kind) => update({ kind: kind as HistoryTab })} />
+        <SegmentedControl fullWidth data={KIND_OPTIONS} value={filter.kind} size="xs" onChange={(kind) => update({ kind: kind as HistoryKind })} />
       </Stack>
 
-      {filter.kind === "drinks" ? (
-        <>
-          {filter.userId !== null && <DrinkSummary userId={filter.userId} />}
-          <DrinkFeed userId={filter.userId} until={filter.until} meId={meId} />
-        </>
-      ) : (
-        <>
-          {filter.userId !== null && <PersonSummary userId={filter.userId} />}
-          <HistoryFeed filter={{ ...filter, kind: filter.kind }} meId={meId} />
-        </>
-      )}
+      {filter.userId !== null && <PersonSummary userId={filter.userId} />}
+      <HistoryFeed filter={filter} meId={meId} />
     </Stack>
   );
 }

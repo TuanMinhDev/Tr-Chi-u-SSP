@@ -1,32 +1,22 @@
 "use client";
 
-import { ActionIcon, Anchor, Stack, Text } from "@mantine/core";
-import { IconCalendarMonth, IconChartBar, IconHistory, IconReceipt, IconSparkles } from "@tabler/icons-react";
+import { Box, Card, Group, Stack, Text } from "@mantine/core";
+import { IconChevronRight, IconReceipt, IconSparkles } from "@tabler/icons-react";
 import Link from "next/link";
 import { useGetMe } from "@/client/auth/auth.api";
-import { useGetBills } from "@/client/bills/bills.api";
+import { useGetDraw, useGetDrawHistory } from "@/client/draw/draw.api";
 import { useGetPaymentSummary } from "@/client/payments/payments.api";
 import { useGetRooms } from "@/client/rooms/rooms.api";
-import { BillCard } from "@/components/bill/BillCard";
-import { EmptyState } from "@/components/EmptyState";
 import { BalanceHero } from "@/components/home/BalanceHero";
+import { DrawTurnCard } from "@/components/home/DrawTurnCard";
+import { HomeHero } from "@/components/home/HomeHero";
 import { RefundsToGet, RefundsToSend } from "@/components/home/RefundLists";
 import { ToPayList } from "@/components/home/ToPayList";
 import { ToReceiveList } from "@/components/home/ToReceiveList";
-import { WheelCard } from "@/components/home/WheelCard";
-import { PageHeader } from "@/components/layout/PageHeader";
 import { CardSkeleton, QueryState } from "@/components/QueryState";
-import { UserAvatar } from "@/components/avatar/UserAvatar";
-import { useTagline } from "@/components/home/useTagline";
 import { JoinRoomCard } from "@/components/room/JoinRoomCard";
 import { Section } from "@/components/Section";
 import { formatVnd, sum } from "@/lib/money";
-
-const SHORTCUTS = [
-  { href: "/calendar", label: "Lịch uống", icon: IconCalendarMonth },
-  { href: "/stats", label: "Thống kê", icon: IconChartBar },
-  { href: "/history", label: "Lịch sử", icon: IconHistory },
-];
 
 /** Tổng tiền của cả mục, hiện bên phải tiêu đề */
 function SectionTotal({ value, color }: { value: number; color: string }) {
@@ -43,43 +33,48 @@ function SectionTotal({ value, color }: { value: number; color: string }) {
 export default function HomePage() {
   const me = useGetMe().data;
   const summary = useGetPaymentSummary();
-  const bills = useGetBills();
   const rooms = useGetRooms();
+  const isAdmin = me?.role === "ADMIN";
   // Người mới chưa vào phòng nào (không có mã lúc đăng ký): chờ admin thêm hoặc nhập mã ở đây
-  const noRoom = me?.role !== "ADMIN" && rooms.data?.length === 0;
-  const tagline = useTagline();
+  const noRoom = !isAdmin && rooms.data?.length === 0;
+  const billRoom = rooms.data?.find((r) => r.kind === "BILL") ?? null;
+  const drawRoom = isAdmin ? null : (rooms.data?.find((r) => r.kind === "DRAW") ?? null);
+  // Trang chủ hỏi bàn bốc thưa hơn trang Bốc bài (5 giây / lần)
+  const draw = useGetDraw(drawRoom?.id ?? null, 5000);
+  const drawHistory = useGetDrawHistory(drawRoom && !billRoom ? drawRoom.id : null);
+  // Chỉ ở phòng bốc thăm và không còn khoản tiền nào thì ẩn phần tiền
+  const showMoney = isAdmin || billRoom !== null || !drawRoom;
 
   return (
     <Stack gap="lg">
-      <PageHeader
-        // Biệt danh dùng nguyên vẹn ("Vân Anh" chứ không cắt còn "Anh")
-        title={`Chào ${me?.displayName ?? ""} 👋`}
-        subtitle={tagline}
-        leading={
-          me && (
-            <Link href="/profile" aria-label="Mở trang Tôi" style={{ display: "flex", flex: "none" }}>
-              <UserAvatar userId={me.id} look={me.avatar} name={me.displayName} size={48} />
-            </Link>
-          )
-        }
-        actions={
-          // Điện thoại không có tab riêng cho Lịch sử / Lịch / Thống kê → 3 nút tròn ở đây
-          SHORTCUTS.map(({ href, label, icon: Icon }) => (
-            <ActionIcon key={href} component={Link} href={href} variant="light" size="lg" radius="xl" aria-label={label} hiddenFrom="sm">
-              <Icon size={20} />
-            </ActionIcon>
-          ))
-        }
-      />
+      {me && <HomeHero me={me} billRoom={billRoom} drawRoom={drawRoom} turnUserId={draw.data?.game?.turnUserId ?? null} />}
 
       {noRoom && <JoinRoomCard />}
 
+      {draw.data && me && <DrawTurnCard state={draw.data} history={drawHistory.data} meId={me.id} />}
+
       <QueryState query={summary} loader={<CardSkeleton count={1} height={120} />}>
-        {(data) => (
+        {(data) => {
+          const hasMoney = data.toPay.length + data.toReceive.length + data.refundsToSend.length + data.refundsToGet.length > 0;
+          if (!showMoney && !hasMoney) return null;
+          return (
           <Stack gap="lg">
             <BalanceHero summary={data} />
 
-            <WheelCard />
+            {/* Ở cả hai loại phòng: thanh tab dưới không có Hoá đơn → lối vào ở đây (máy tính đã có ở menu trên) */}
+            {billRoom && drawRoom && (
+              <Box hiddenFrom="sm">
+                <Card component={Link} href="/bills" padding="sm" className="tc-press" style={{ textDecoration: "none" }}>
+                  <Group wrap="nowrap" gap="sm">
+                    <IconReceipt size={20} color="var(--mantine-color-brand-7)" />
+                    <Text fw={700} style={{ flex: 1 }}>
+                      Hoá đơn & thống kê
+                    </Text>
+                    <IconChevronRight size={18} color="var(--mantine-color-gray-5)" />
+                  </Group>
+                </Card>
+              </Box>
+            )}
 
             {data.toPay.length > 0 && (
               <Section title="Bạn cần trả" action={<SectionTotal value={sum(data.toPay.map((i) => i.amount))} color="red.7" />}>
@@ -108,41 +103,15 @@ export default function HomePage() {
               </Section>
             )}
 
-            {data.toPay.length + data.toReceive.length + data.refundsToSend.length + data.refundsToGet.length === 0 && (
+            {!hasMoney && (
               <Text size="sm" c="dimmed" ta="center">
                 <IconSparkles size={14} style={{ verticalAlign: -2 }} /> Không ai nợ ai — sạch sẽ!
               </Text>
             )}
           </Stack>
-        )}
+          );
+        }}
       </QueryState>
-
-      <Section
-        title="Hoá đơn gần đây"
-        action={
-          <Anchor component={Link} href="/history" size="sm">
-            Xem lịch sử
-          </Anchor>
-        }
-      >
-        <QueryState query={bills}>
-          {(list) =>
-            list.length === 0 ? (
-              <EmptyState
-                icon={<IconReceipt size={28} />}
-                title="Chưa có hoá đơn nào"
-                description="Uống trà xong, chụp hoá đơn là app tự chia tiền cho cả nhóm."
-              />
-            ) : (
-              <Stack gap="sm" className="tc-stagger">
-                {list.slice(0, 8).map((bill) => (
-                  <BillCard key={bill.id} bill={bill} />
-                ))}
-              </Stack>
-            )
-          }
-        </QueryState>
-      </Section>
     </Stack>
   );
 }

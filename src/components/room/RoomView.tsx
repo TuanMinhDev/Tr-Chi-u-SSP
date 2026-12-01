@@ -1,35 +1,47 @@
 "use client";
 
 import {
+  ActionIcon,
   Badge,
   Button,
   Card,
   Divider,
   Group,
+  Menu,
   Stack,
   Text,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
+  IconCrown,
+  IconDots,
   IconInfoCircle,
   IconReceipt,
+  IconUserMinus,
   IconUsersPlus,
 } from "@tabler/icons-react";
 import Link from "next/link";
 import { Fragment, useState } from "react";
+import { showSuccess } from "@/client/api";
+import { useKickMember, useSetRoomOwner } from "@/client/rooms/rooms.api";
 import type { IRoom } from "@/client/rooms/rooms.type";
 import { AvatarFace } from "@/components/avatar/AvatarFace";
 import { BankLogo } from "@/components/BankLogo";
 import { DrinkIcon } from "@/components/drink/DrinkIcon";
 import { EmptySeatsIllustration } from "@/components/illustrations/Illustrations";
 import { Section } from "@/components/Section";
-import { drinkKind } from "@/lib/drinkKind";
+import { ROOM_KIND_LABEL } from "@/lib/draw";
 import { RoomAdminMenu } from "./RoomAdminMenu";
+import { GroupShortcuts } from "./GroupShortcuts";
 import { RoomCodeCard } from "./RoomCodeCard";
+import { RoomFeeCard } from "./RoomFeeCard";
 import { RoomMembersSheet } from "./RoomMembersSheet";
-import { MAX_SEATS, TeaTableScene, type Seat } from "./TeaTableScene";
+import { roomSeats } from "./roomSeats";
+import { TeaTableScene } from "./TeaTableScene";
 
-/** Một phòng: cảnh bàn trà hoạt hình (chạm người để xem), mã phòng, ai ở trong phòng */
+type Member = IRoom["members"][number];
+
+/** Một phòng: cảnh bàn trà hoạt hình (chạm người để xem), mã phòng, ai ở trong phòng (chủ phòng mời người ra, admin phong chủ phòng) */
 export function RoomView({
   room,
   meId,
@@ -41,24 +53,25 @@ export function RoomView({
 }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [membersOpened, membersSheet] = useDisclosure(false);
-  const favorite = (id: number) => room.favorites[id] ?? null;
-
-  // Mình ngồi đầu bàn cho dễ thấy
-  const ordered = [...room.members].sort(
-    (a, b) => Number(b.id === meId) - Number(a.id === meId),
-  );
-  // Quá 2 bàn thì chừa ghế cuối cho ô "+N"
-  const shown = ordered.length > MAX_SEATS ? MAX_SEATS - 1 : MAX_SEATS;
-  const seats: Seat[] = ordered.slice(0, shown).map((m) => ({
-    id: m.id,
-    name: m.displayName,
-    look: m.avatar,
-    drink: favorite(m.id) ? drinkKind(favorite(m.id)!) : "tea",
-    isAdmin: m.isAdmin,
-    hasBank: m.hasBank,
-    isMe: m.id === meId,
-  }));
+  const favorite = (id: number) => (room.favorites as Record<number, string>)[id] ?? null;
+  // Mình ngồi đầu bàn cho dễ thấy; quá 2 bàn thì chừa ghế cuối cho ô "+N"
+  const { seats } = roomSeats(room, meId);
+  const ordered = [...room.members].sort((a, b) => Number(b.id === meId) - Number(a.id === meId));
   const picked = room.members.find((m) => m.id === selected) ?? null;
+  const owner = room.members.find((m) => m.isOwner) ?? null;
+  const kick = useKickMember({ onSuccess: ({ name }) => showSuccess(`Đã mời ${name} ra khỏi phòng`) });
+  const setOwner = useSetRoomOwner({ onSuccess: ({ name }) => showSuccess(`Đã phong ${name} làm chủ phòng`) });
+  // Chủ phòng / admin mời người khác ra (không mời chính mình); chỉ admin phong chủ phòng
+  const canKick = (m: Member) => (isAdmin || room.isOwner) && m.id !== meId && !m.isAdmin;
+  const canAppoint = (m: Member) => isAdmin && !m.isOwner && !m.isAdmin;
+  const confirmKick = (m: Member) => {
+    const keep = room.kind === "DRAW" ? "Lá họ đã bốc vẫn còn trong lịch sử." : "Họ vẫn xem được hoá đơn cũ đã tham gia.";
+    if (window.confirm(`Mời ${m.displayName} ra khỏi phòng "${room.name}"? ${keep}`)) kick.mutate({ roomId: room.id, userId: m.id });
+  };
+  const confirmAppoint = (m: Member) => {
+    const before = owner ? ` ${owner.displayName} sẽ thành thành viên thường.` : "";
+    if (window.confirm(`Phong ${m.displayName} làm chủ phòng "${room.name}"?${before}`)) setOwner.mutate({ roomId: room.id, userId: m.id });
+  };
 
   return (
     <Stack gap="md">
@@ -70,20 +83,38 @@ export function RoomView({
           pb="xs"
           wrap="nowrap"
         >
-          <div style={{ minWidth: 0 }}>
-            <Text fw={700} size="lg" lineClamp={1}>
+          {/* Tên phòng một dòng riêng, nhãn xuống dòng dưới: điện thoại hẹp không bị cắt "Trà chiều…" */}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Text fw={700} size="lg" lineClamp={2}>
               {room.name}
             </Text>
+            <Group gap={6} mt={4}>
+              <Badge variant="light" color={room.kind === "DRAW" ? "orange" : "brand"}>
+                {ROOM_KIND_LABEL[room.kind]}
+              </Badge>
+              <Badge variant="light" color="gray">
+                {room.members.length} người
+              </Badge>
+            </Group>
             {room.description && (
-              <Text size="sm" c="dimmed" lineClamp={1}>
+              <Text size="sm" c="dimmed" lineClamp={1} mt={4}>
                 {room.description}
               </Text>
             )}
+            {owner ? (
+              <Text size="xs" c="dimmed" mt={4}>
+                Chủ phòng: <b>{owner.id === meId ? "Bạn" : owner.displayName}</b>
+              </Text>
+            ) : (
+              isAdmin &&
+              room.members.length > 0 && (
+                <Text size="xs" c="orange.8" mt={4}>
+                  Chưa có chủ phòng — bấm ⋯ cạnh một người để phong
+                </Text>
+              )
+            )}
           </div>
-          <Group gap={6} wrap="nowrap">
-            <Badge variant="light">{room.members.length} người</Badge>
-            {isAdmin && <RoomAdminMenu room={room} />}
-          </Group>
+          {isAdmin && <RoomAdminMenu room={room} />}
         </Group>
         {room.members.length === 0 ? (
           <Stack gap={4} align="center" ta="center" px="md" pb="md">
@@ -100,6 +131,7 @@ export function RoomView({
             extra={room.members.length - seats.length}
             selectedId={selected}
             onSelect={setSelected}
+            cards={room.kind === "DRAW" ? "each" : undefined}
           />
         )}
         {room.members.length > 0 && (
@@ -123,6 +155,11 @@ export function RoomView({
                       </Badge>
                     )}
                     {picked.isAdmin && <Badge size="xs">Admin</Badge>}
+                    {picked.isOwner && (
+                      <Badge size="xs" color="orange" leftSection={<IconCrown size={10} />}>
+                        Chủ phòng
+                      </Badge>
+                    )}
                   </Group>
                   <Text size="xs" c="dimmed" lineClamp={1}>
                     {picked.fullName}
@@ -159,6 +196,10 @@ export function RoomView({
         )}
       </Card>
 
+      {!room.approved && <RoomFeeCard roomId={room.id} isOwner={room.isOwner} kind={room.kind} />}
+
+      <GroupShortcuts draw={room.kind === "DRAW" ? { roomId: room.id } : undefined} />
+
       <RoomCodeCard code={room.joinCode} roomName={room.name} />
 
       {ordered.length > 0 && (
@@ -178,6 +219,11 @@ export function RoomView({
                         </Badge>
                       )}
                       {m.isAdmin && <Badge size="xs">Admin</Badge>}
+                      {m.isOwner && (
+                        <Badge size="xs" color="orange" leftSection={<IconCrown size={10} />}>
+                          Chủ phòng
+                        </Badge>
+                      )}
                     </Group>
                     <Text size="xs" c="dimmed" lineClamp={1}>
                       {m.fullName}
@@ -189,6 +235,27 @@ export function RoomView({
                     <Badge color="orange" variant="light" size="sm">
                       Chưa có TK NH
                     </Badge>
+                  )}
+                  {(canKick(m) || canAppoint(m)) && (
+                    <Menu position="bottom-end" shadow="md" radius="md">
+                      <Menu.Target>
+                        <ActionIcon variant="subtle" color="gray" radius="xl" size="lg" aria-label={`Thao tác với ${m.displayName}`}>
+                          <IconDots size={18} />
+                        </ActionIcon>
+                      </Menu.Target>
+                      <Menu.Dropdown>
+                        {canAppoint(m) && (
+                          <Menu.Item leftSection={<IconCrown size={16} />} onClick={() => confirmAppoint(m)}>
+                            Phong làm chủ phòng
+                          </Menu.Item>
+                        )}
+                        {canKick(m) && (
+                          <Menu.Item color="red" leftSection={<IconUserMinus size={16} />} onClick={() => confirmKick(m)}>
+                            Mời ra khỏi phòng
+                          </Menu.Item>
+                        )}
+                      </Menu.Dropdown>
+                    </Menu>
                   )}
                 </Group>
               </Fragment>
@@ -206,21 +273,18 @@ export function RoomView({
           Thêm người vào phòng
         </Button>
       )}
-      <Button
-        component={Link}
-        href={`/rooms/${room.id}`}
-        variant="subtle"
-        color="gray"
-        leftSection={<IconReceipt size={18} />}
-      >
-        Xem hoá đơn của phòng
-      </Button>
+      {isAdmin && room.kind === "BILL" && (
+        <Button component={Link} href={`/rooms/${room.id}`} variant="subtle" color="gray" leftSection={<IconReceipt size={18} />}>
+          Sửa phòng & xem hoá đơn của phòng
+        </Button>
+      )}
 
       {isAdmin && (
         <RoomMembersSheet
           opened={membersOpened}
           onClose={membersSheet.close}
           roomId={room.id}
+          kind={room.kind}
           memberIds={room.members.filter((m) => !m.isAdmin).map((m) => m.id)}
         />
       )}

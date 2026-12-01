@@ -11,7 +11,7 @@ import { showSuccess } from "@/client/api";
 import { useRegister } from "@/client/auth/auth.api";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { AvatarPicker } from "@/components/auth/AvatarPicker";
-import { RoomCodeField } from "@/components/auth/RoomCodeField";
+import { RoomCodeField, RoomInviteBanner } from "@/components/auth/RoomCodeField";
 import { Field } from "@/components/form/Field";
 import { BANK_OPTIONS } from "@/components/profile/bankOptions";
 import { avatarMatchesGender, registerFieldsSchema } from "@/server/validators/auth";
@@ -51,6 +51,7 @@ export default function RegisterPage() {
       <FormProvider {...methods}>
         <form onSubmit={methods.handleSubmit(({ confirmPassword: _confirm, ...values }) => register.mutate(values))}>
           <Stack gap="md">
+            <RoomInviteBanner />
             <AvatarPicker />
             <Field type="text" name="fullName" label="Họ và tên" placeholder="Nguyễn Thị Lan" autoComplete="name" />
             <Field type="text" name="displayName" label="Biệt danh" placeholder="Lan béo" description="Tên mọi người thấy trong app" />
