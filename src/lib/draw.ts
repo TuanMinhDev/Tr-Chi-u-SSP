@@ -44,12 +44,21 @@ export function cardKey(text: string): string {
 }
 
 /**
- * Hai lá trùng hoặc na ná nhau: cùng khoá, hoặc ≥ 75% số từ giống nhau
+ * Bỏ phần phạt ở cuối lá ("Hát một bài — không làm được: uống 2 chén" → "Hát một bài") để so trùng theo phần
+ * thử thách: hai thử thách khác nhau cùng mức phạt không bị coi là trùng. Bỏ xong còn quá ngắn thì giữ nguyên.
+ */
+export function withoutPenalty(text: string): string {
+  const cut = text.replace(/\s*[—–-]?\s*\(?\s*(nếu\s+)?(không|ko)\s+làm\s+được.*$/iu, "").trim();
+  return cut.length >= 3 ? cut : text;
+}
+
+/**
+ * Hai lá trùng hoặc na ná nhau (so phần thử thách, bỏ phần phạt): cùng khoá, hoặc ≥ 75% số từ giống nhau
  * ("Kể chuyện vui" ~ "Kể một chuyện vui"; "Đổi quà với người bên trái" ≠ "… bên phải").
  */
 export function similarCards(a: string, b: string): boolean {
-  const ka = cardKey(a);
-  const kb = cardKey(b);
+  const ka = cardKey(withoutPenalty(a));
+  const kb = cardKey(withoutPenalty(b));
   if (ka === kb) return true;
   const wa = new Set(ka.split(" "));
   const wb = new Set(kb.split(" "));

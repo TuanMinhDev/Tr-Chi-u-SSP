@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardKey, cleanCardText, DRAW_REVEAL_MS, DRAW_SHUFFLE_MS, findSimilarCard, initialTurnOrder, orderWithout, shuffled, similarCards, turnUserId, waitMs } from "@/lib/draw";
+import { cardKey, cleanCardText, DRAW_REVEAL_MS, DRAW_SHUFFLE_MS, findSimilarCard, initialTurnOrder, orderWithout, shuffled, similarCards, turnUserId, waitMs, withoutPenalty } from "@/lib/draw";
 
 describe("bỏ người khỏi vòng giữa ván", () => {
   it("người đang tới lượt bị bỏ → người kế tiếp tới lượt, số lá đã bốc giữ nguyên", () => {
@@ -34,6 +34,13 @@ describe("lá trùng / na ná", () => {
     expect(similarCards("Kể một kỷ niệm vui nhất năm nay", "Kể một kỷ niệm vui nhất trong năm nay")).toBe(true);
     expect(similarCards("Đổi quà với người bên trái", "Đổi quà với người bên phải")).toBe(false);
     expect(similarCards("Nhận quà số 5", "Nhận quà số 6")).toBe(false);
+  });
+
+  it("lá có phạt: so phần thử thách, bỏ phần phạt", () => {
+    expect(withoutPenalty("Hát một bài — không làm được: uống 2 chén")).toBe("Hát một bài");
+    expect(similarCards("Hát một bài — không làm được: uống 2 chén", "Nhảy một điệu — không làm được: uống 2 chén")).toBe(false);
+    expect(similarCards("Hát một bài — không làm được: uống 1 chén", "hát một bài (không làm được: uống 3 chén)")).toBe(true);
+    expect(withoutPenalty("Không làm được gì")).toBe("Không làm được gì");
   });
 
   it("findSimilarCard trả lá bị trùng", () => {

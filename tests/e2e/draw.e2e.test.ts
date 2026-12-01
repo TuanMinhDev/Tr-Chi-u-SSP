@@ -179,7 +179,8 @@ describe("UC41b AI viết lá khi Gemini chậm", () => {
     const r = await owner.client.post(`/rooms/${roomId}/deck/suggest`, { topic: "Thử thách và phạt chén rượu" });
     expect(r.status).toBe(200);
     expect(r.data.cards).toEqual(["Hít đất 5 cái", "Phạt một chén nhỏ hoặc hát một câu"]);
-    expect(Date.now() - t0).toBeLessThan(5000);
+    // Thử 3 model Gemini (lite, lite, model chính — mỗi cái 1,5 giây trong test) rồi sang OpenRouter
+    expect(Date.now() - t0).toBeLessThan(8000);
     await useAiKeys(admin, [OK_KEY]);
     await setGemini({});
   });

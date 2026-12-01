@@ -39,43 +39,61 @@ const ANGLES = [
   "thử thách / hành động vui làm ngay tại bàn, hoặc câu hỏi để trả lời / kể chuyện",
   "phần quà, quyền lợi nhỏ hoặc hình phạt nhẹ",
 ];
+/** Chủ đề có rượu bia → mỗi lá là một thử thách, không làm được thì phạt uống (người dùng yêu cầu) */
+const DRINKING_TOPIC = /rượu|bia|chén|nhậu|uống|cạn/iu;
+const DRINKING_ANGLES = [
+  "thử thách hành động / biểu diễn làm ngay tại bàn (hát, nhảy, bắt chước, làm động tác…)",
+  "thử thách trả lời câu hỏi / kể chuyện / đoán / nói nhanh",
+];
 function splitBatches(count: number): number[] {
   const batches = Math.max(1, Math.ceil(count / BATCH_SIZE));
   return Array.from({ length: batches }, (_, i) => Math.floor(count / batches) + (i < count % batches ? 1 : 0));
 }
 
 /**
- * Viết lá bài: sáng tạo (mỗi lần một khác), Gemini suy nghĩ ít nhất, dùng model "lite" (config.cardAiModel) cho nhanh;
- * model lite lỗi thì thử model chính của admin, rồi mới tới key dự phòng (OpenRouter).
- * Hạn giờ: lite 12 giây · model chính 12 giây (có dự phòng) / 30 giây (không) · OpenRouter 25 giây
- * → các lượt chạy song song, cả lần viết luôn dưới 50 giây (Vercel cắt ở 60 giây).
+ * Viết lá bài: sáng tạo (mỗi lần một khác), Gemini suy nghĩ ít nhất. Gemini thử lần lượt các model "lite"
+ * (config.cardAiModels — nhanh, ít quá tải) rồi model chính của admin; hết thì withAnyKey sang key dự phòng (OpenRouter).
+ * Mỗi lần thử Gemini tối đa 10 giây (lần cuối khi không có dự phòng: 25 giây), OpenRouter 25 giây
+ * → các lượt chạy song song, cả lần viết luôn dưới 60 giây (Vercel cắt ở 60 giây).
  */
 const CARD_TEMPERATURE = 0.9;
-const LITE_TIMEOUT_MS = 12_000;
-function cardTimeoutMs(provider: AiCall["provider"], hasFallback: boolean) {
-  if (provider === "OPENROUTER") return 25_000;
-  return hasFallback ? 12_000 : 30_000;
-}
+const GEMINI_TRY_MS = 10_000;
 
-/** Một lượt viết lá với một key: Gemini thử model lite trước, lỗi thì model chính; OpenRouter gọi thẳng */
-function writeCards(call: AiCall, hasFallback: boolean, prompt: string) {
-  const opts = { temperature: CARD_TEMPERATURE, timeoutMs: cardTimeoutMs(call.provider, hasFallback), quickThinking: true };
-  const lite = config.cardAiModel();
-  if (call.provider !== "GEMINI" || call.model === lite) return generateJson(call, [], prompt, cardsSchema, opts);
-  return generateJson({ ...call, model: lite }, [], prompt, cardsSchema, { ...opts, timeoutMs: LITE_TIMEOUT_MS }).catch(() =>
-    generateJson(call, [], prompt, cardsSchema, opts),
-  );
+/** Một lượt viết lá với một key: Gemini thử các model lần lượt (lỗi / quá tải / chậm thì model kế); OpenRouter gọi thẳng */
+async function writeCards(call: AiCall, hasFallback: boolean, prompt: string) {
+  const base = { temperature: CARD_TEMPERATURE, quickThinking: true };
+  if (call.provider !== "GEMINI") return generateJson(call, [], prompt, cardsSchema, { ...base, timeoutMs: 25_000 });
+  const models = [...new Set([...config.cardAiModels(), call.model])];
+  let lastError: unknown;
+  for (const [i, model] of models.entries()) {
+    const last = i === models.length - 1;
+    try {
+      return await generateJson({ ...call, model }, [], prompt, cardsSchema, { ...base, timeoutMs: last && !hasFallback ? 25_000 : GEMINI_TRY_MS });
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  // Lỗi của lần thử cuối (model chính) để withAnyKey phân loại: hết lượt / key sai / chậm…
+  throw lastError;
 }
 
 function buildPrompt(topic: string, count: number, avoid: string[], angle?: string) {
   return [
     "Bạn viết nội dung cho các lá bài của trò chơi bốc thăm theo lượt, chơi trong nhóm bạn bè / đồng nghiệp người Việt.",
     `Chủ đề: "${topic}".`,
-    `Viết đúng ${count} lá bài bằng tiếng Việt có dấu. Mỗi lá là một câu ngắn (tối đa 80 ký tự):`,
-    "một việc vui để người bốc được lá đó làm, một phần quà, hoặc một quyền lợi nhỏ.",
-    "Lịch sự, vui vẻ, không thô tục, không nguy hiểm, không đánh số đầu dòng.",
-    "Chủ đề có rượu bia (vd phạt uống) thì được viết, nhưng chỉ phạt nhẹ (một chén / một ngụm), không ép uống nhiều,",
-    "và xen thêm thử thách vui không cần uống để ai không uống được vẫn chơi được.",
+    ...(DRINKING_TOPIC.test(topic)
+      ? [
+          `Viết đúng ${count} lá bài bằng tiếng Việt có dấu. MỖI lá là MỘT thử thách cụ thể làm ngay tại bàn trong khoảng 1 phút,`,
+          'kèm hình phạt nếu không làm được, viết đúng một dạng: "<thử thách> — không làm được: uống N chén"',
+          "(N là 1, 2 hoặc 3: thử thách càng khó thì phạt càng nhiều chén; cả lá tối đa 110 ký tự).",
+          "Thử thách vui, làm được thật, không nguy hiểm, không thô tục, không đụng chạm quá đà; mỗi lần phạt không quá 3 chén.",
+        ]
+      : [
+          `Viết đúng ${count} lá bài bằng tiếng Việt có dấu. Mỗi lá là một câu ngắn (tối đa 80 ký tự):`,
+          "một việc vui để người bốc được lá đó làm, một phần quà, hoặc một quyền lợi nhỏ.",
+          "Lịch sự, vui vẻ, không thô tục, không nguy hiểm.",
+        ]),
+    "Không đánh số đầu dòng.",
     angle ? `Lần này chỉ viết kiểu lá: ${angle} (vẫn đúng chủ đề).` : "",
     avoid.length > 0 ? `Các lá đã có (KHÔNG viết lại, KHÔNG viết ý na ná, mỗi lá mới phải là một ý khác hẳn): ${avoid.slice(-80).join(" | ")}.` : "",
     "Các lá trong lần này cũng phải khác ý nhau.",
@@ -100,11 +118,12 @@ export async function suggestCards(viewer: User, roomId: number, { topic, count,
 
   // Các lượt chạy song song; lượt nào lỗi thì bỏ, còn ít nhất một lượt có lá là được
   const batches = splitBatches(count);
+  const angles = DRINKING_TOPIC.test(topic) ? DRINKING_ANGLES : ANGLES;
   const results = await Promise.allSettled(
     batches.map((size, i) =>
       withAnyKey(
         (call, { hasFallback }) =>
-          writeCards(call, hasFallback, buildPrompt(topic, size + extraFor(size), avoid, batches.length > 1 ? ANGLES[i % ANGLES.length] : undefined)),
+          writeCards(call, hasFallback, buildPrompt(topic, size + extraFor(size), avoid, batches.length > 1 ? angles[i % angles.length] : undefined)),
         "deck-ai",
       ),
     ),

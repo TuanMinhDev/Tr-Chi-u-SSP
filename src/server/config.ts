@@ -22,11 +22,15 @@ export const config = {
    */
   defaultOpenRouterModel: "nvidia/nemotron-3.5-super-vl:free",
   /**
-   * Model Gemini viết lá bài (chỉ cần chữ). Đo thật 01/12/2026: gemini-3.5-flash-lite viết 10 lá trong 1,8 giây,
-   * trong khi gemini-3.5-flash / 3.8-flash báo quá tải (503) hoặc treo > 90 giây. Lỗi / bị ngừng thì app tự quay về
-   * model chính admin chọn. Đổi bằng biến CARD_AI_MODEL.
+   * Các model Gemini viết lá bài (chỉ cần chữ), thử lần lượt. Đo thật 01/12/2026: gemini-3.5-flash-lite 1,8 giây /
+   * 10 lá, gemini-3.1-flash-lite 4,1 giây; gemini-3.5-flash / 3.8-flash quá tải (503) hoặc treo > 90 giây, và lite
+   * cũng có lúc 503. Hết danh sách thì quay về model chính admin chọn. Đổi bằng biến CARD_AI_MODELS (cách nhau dấu phẩy).
    */
-  cardAiModel: () => process.env.CARD_AI_MODEL?.trim() || "gemini-3.5-flash-lite",
+  cardAiModels: () =>
+    (process.env.CARD_AI_MODELS?.trim() || "gemini-3.5-flash-lite,gemini-3.1-flash-lite")
+      .split(",")
+      .map((m) => m.trim())
+      .filter(Boolean),
   /** Đổi được để test với OpenRouter giả */
   openRouterBaseUrl: () => (process.env.OPENROUTER_BASE_URL?.trim() || "https://openrouter.ai/api/v1").replace(/\/$/, ""),
 };
