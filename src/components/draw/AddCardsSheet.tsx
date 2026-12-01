@@ -2,7 +2,7 @@
 
 import { Anchor, Box, Button, Card, Checkbox, Group, Stack, Text, Textarea, TextInput } from "@mantine/core";
 import { IconPlus, IconSparkles } from "@tabler/icons-react";
-import { useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { showSuccess } from "@/client/api";
 import { useAddCards, useSuggestCards } from "@/client/draw/draw.api";
 import { ResponsiveSheet } from "@/components/ResponsiveSheet";
@@ -42,6 +42,18 @@ export function AddCardsSheet({ roomId, opened, deck, onClose }: Props) {
   const suggest = useSuggestCards({
     onSuccess: (r) => setDrafts((list) => [...list.filter((d) => cleanCardText(d.text)), ...r.cards.map((c) => make(c, true))]),
   });
+
+  // Đếm giây lúc AI đang viết: AI miễn phí có lúc phải xếp hàng, cho người dùng biết app vẫn đang chạy
+  const [waited, setWaited] = useState(0);
+  useEffect(() => {
+    if (!suggest.isPending) return;
+    const start = Date.now();
+    const tick = setInterval(() => setWaited(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => {
+      clearInterval(tick);
+      setWaited(0);
+    };
+  }, [suggest.isPending]);
 
   // Lá trùng: so với bộ bài và các lá đang chọn phía trên trong danh sách
   const rows = useMemo(() => {
@@ -111,8 +123,10 @@ export function AddCardsSheet({ roomId, opened, deck, onClose }: Props) {
               {aiCount > 0 ? `Viết thêm ${DRAW_AI_COUNT} lá khác` : `Viết ${DRAW_AI_COUNT} lá`}
             </Button>
             {suggest.isPending && (
-              <Text size="xs" c="dimmed" ta="center">
-                AI đang viết, thường mất vài giây…
+              <Text size="xs" c="dimmed" ta="center" aria-live="polite">
+                {waited < 20
+                  ? `AI đang viết… ${waited} giây (thường chỉ vài giây)`
+                  : `AI đang viết… ${waited} giây — AI miễn phí đang đông, app đang thử AI dự phòng, chờ thêm chút nhé`}
               </Text>
             )}
           </Stack>

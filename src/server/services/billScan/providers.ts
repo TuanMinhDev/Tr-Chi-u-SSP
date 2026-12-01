@@ -17,10 +17,16 @@ export function streamJson(c: AiCall, images: Buffer[], prompt: string, jsonSche
     : streamWithGemini(c.apiKey, c.model, images, prompt, jsonSchema, onText);
 }
 
-export function generateJson(c: AiCall, images: Buffer[], prompt: string, jsonSchema: object) {
+/** Tuỳ chọn gọi AI một lần: độ sáng tạo (đọc hoá đơn = 0, viết lá bài cao hơn) + thời gian chờ tối đa mỗi key */
+export interface GenerateOptions {
+  temperature?: number;
+  timeoutMs?: number;
+}
+
+export function generateJson(c: AiCall, images: Buffer[], prompt: string, jsonSchema: object, opts: GenerateOptions = {}) {
   return c.provider === "OPENROUTER"
-    ? generateJsonWithOpenRouter(c.apiKey, c.model, images, prompt, jsonSchema)
-    : generateJsonWithGemini(c.apiKey, c.model, images, prompt, jsonSchema);
+    ? generateJsonWithOpenRouter(c.apiKey, c.model, images, prompt, jsonSchema, opts)
+    : generateJsonWithGemini(c.apiKey, c.model, images, prompt, jsonSchema, opts);
 }
 
 /** Kiểm tra key + model mà không tốn lượt đọc hoá đơn */

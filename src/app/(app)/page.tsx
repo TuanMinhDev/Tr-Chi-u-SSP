@@ -47,7 +47,7 @@ export default function HomePage() {
 
   return (
     <Stack gap="lg">
-      {me && <HomeHero me={me} billRoom={billRoom} drawRoom={drawRoom} turnUserId={draw.data?.game?.turnUserId ?? null} />}
+      {me && <HomeHero me={me} billRoom={billRoom} drawRoom={drawRoom} />}
 
       {noRoom && <JoinRoomCard />}
 

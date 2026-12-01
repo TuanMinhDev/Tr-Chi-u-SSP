@@ -16,8 +16,8 @@ export const DRAW_CARD_MAX = 200;
 export const DRAW_DECK_MAX = 200;
 /** Mỗi lần thêm (gõ / chép / AI) tối đa bấy nhiêu lá */
 export const DRAW_ADD_MAX = 50;
-/** AI viết bấy nhiêu lá mỗi lần */
-export const DRAW_AI_COUNT = 10;
+/** AI viết bấy nhiêu lá mỗi lần (người dùng chọn 20) */
+export const DRAW_AI_COUNT = 20;
 /**
  * Bốc xong thì lá lật ra trên mọi máy; người kế phải chờ chừng này mới bốc tiếp được,
  * để máy nào cũng kịp thấy lá vừa bốc (trình duyệt hỏi lại mỗi DRAW_POLL_MS).

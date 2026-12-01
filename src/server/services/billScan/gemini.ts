@@ -15,20 +15,20 @@ const TOTAL_TIMEOUT_MS = 150_000;
 /** Gemini chưa trả lời gì sau `firstTokenTimeoutMs` */
 export class GeminiTimeoutError extends Error {}
 
-/** Hẹn giờ huỷ: chưa có chữ đầu tiên sau `firstTokenTimeoutMs` → huỷ; có chữ rồi thì chỉ còn giới hạn tổng */
-function deadline() {
+/** Hẹn giờ huỷ: chưa có chữ đầu tiên sau `firstMs` → huỷ; có chữ rồi thì chỉ còn giới hạn tổng */
+function deadline(firstMs = firstTokenTimeoutMs()) {
   const ctrl = new AbortController();
   let timedOut = false;
   const first = setTimeout(() => {
     timedOut = true;
     ctrl.abort();
-  }, firstTokenTimeoutMs());
+  }, firstMs);
   const total = setTimeout(() => ctrl.abort(), TOTAL_TIMEOUT_MS);
   return {
     signal: ctrl.signal,
     gotFirstToken: () => clearTimeout(first),
     /** Lỗi do hết hạn chờ → đổi thành GeminiTimeoutError để chuyển sang key dự phòng */
-    wrap: (err: unknown) => (timedOut ? new GeminiTimeoutError(`Gemini chưa trả lời sau ${firstTokenTimeoutMs() / 1000} giây`) : err),
+    wrap: (err: unknown) => (timedOut ? new GeminiTimeoutError(`Gemini chưa trả lời sau ${Math.round(firstMs / 1000)} giây`) : err),
     done: () => {
       clearTimeout(first);
       clearTimeout(total);
@@ -92,9 +92,19 @@ export async function streamWithGemini(
   }
 }
 
-/** Gửi ảnh + hướng dẫn, nhận một JSON (không stream) — dùng đọc hoá đơn xe */
-export async function generateJsonWithGemini(apiKey: string, model: string, images: Buffer[], prompt: string, jsonSchema: object) {
-  const timer = deadline();
+/**
+ * Gửi ảnh (có thể không ảnh) + hướng dẫn, nhận một JSON (không stream) — đọc hoá đơn xe, viết lá bài.
+ * `timeoutMs` ngắn hơn mặc định → chậm thì chuyển key dự phòng sớm (biến AI_FIRST_TOKEN_TIMEOUT_MS nhỏ hơn thì theo biến).
+ */
+export async function generateJsonWithGemini(
+  apiKey: string,
+  model: string,
+  images: Buffer[],
+  prompt: string,
+  jsonSchema: object,
+  opts: { temperature?: number; timeoutMs?: number } = {},
+) {
+  const timer = deadline(opts.timeoutMs ? Math.min(opts.timeoutMs, firstTokenTimeoutMs()) : firstTokenTimeoutMs());
   const res = await new GoogleGenAI({ apiKey }).models
     .generateContent({
     model,
@@ -104,7 +114,7 @@ export async function generateJsonWithGemini(apiKey: string, model: string, imag
           parts: [...images.map((image) => ({ inlineData: { mimeType: "image/jpeg", data: image.toString("base64") } })), { text: prompt }],
         },
       ],
-      config: { responseMimeType: "application/json", responseJsonSchema: jsonSchema, temperature: 0, abortSignal: timer.signal },
+      config: { responseMimeType: "application/json", responseJsonSchema: jsonSchema, temperature: opts.temperature ?? 0, abortSignal: timer.signal },
     })
     .catch((err: unknown) => {
       throw timer.wrap(err);

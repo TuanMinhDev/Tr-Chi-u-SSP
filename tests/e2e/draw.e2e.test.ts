@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { adminClient, db, mainRoom, OK_KEY, registerUser, setGemini, useAiKeys, type Client, type NewUser } from "./support/client";
+import { adminClient, db, mainRoom, OK_KEY, OR_KEY, registerUser, setGemini, useAiKeys, type Client, type NewUser } from "./support/client";
 
 /**
  * UC40 Tạo phòng (thành viên tự tạo, phí mở phòng) · UC41 Bộ bài · UC42 Bốc thăm theo lượt.
@@ -151,15 +151,36 @@ describe("UC41 Bộ bài", () => {
     expect(removed.data.cards).toHaveLength(2);
   });
 
-  it("TC41.4 AI viết gợi ý: bỏ lá trùng / na ná với bộ, với lá đang soạn và với nhau; chưa thêm vào bộ; thành viên nào cũng nhờ được", async () => {
+  it("TC41.4 AI viết gợi ý: bỏ lá trùng / na ná với bộ, lá đang soạn, lá đã gợi ý cho người khác và với nhau; chưa thêm vào bộ", async () => {
     await useAiKeys(admin, [OK_KEY]);
     await setGemini({ cards: ["1. Hát một bài", "Lá A!", "Kể chuyện vui", "hát một bài", "Kể một chuyện vui", "Nhảy một điệu"] });
     const r = await owner.client.post(`/rooms/${roomId}/deck/suggest`, { topic: "Tiệc cuối năm", exclude: ["Nhảy một điệu"] });
     expect(r.status).toBe(200);
     expect(r.data.cards).toEqual(["Hát một bài", "Kể chuyện vui"]);
     expect((await owner.client.get(`/rooms/${roomId}/deck`)).data.cards).toHaveLength(2);
-    expect((await b.client.post(`/rooms/${roomId}/deck/suggest`, { topic: "Tiệc" })).status).toBe(200);
+    // Người khác nhờ AI (cùng AI trả lời y hệt) → không nhận lại lá đã gợi ý cho chủ phòng
+    const other = await b.client.post(`/rooms/${roomId}/deck/suggest`, { topic: "Tiệc" });
+    expect(other.status).toBe(200);
+    expect(other.data.cards).toEqual(["Nhảy một điệu"]);
+    // Hết ý mới (mọi lá đều đã gợi ý cho ai đó trong phòng) → báo AI_EMPTY thay vì trả lá trùng
+    const again = await owner.client.post(`/rooms/${roomId}/deck/suggest`, { topic: "Tiệc cuối năm" });
+    expect(again.status).toBe(400);
+    expect(again.error?.code).toBe("AI_EMPTY");
     expect((await outsider.client.post(`/rooms/${roomId}/deck/suggest`, { topic: "Tiệc" })).status).toBe(404);
+    await setGemini({});
+  });
+});
+
+describe("UC41b AI viết lá khi Gemini chậm", () => {
+  it.skipIf(!process.env.AI_FIRST_TOKEN_TIMEOUT_MS)("TC41.5 Gemini chậm → chuyển ngay sang OpenRouter, vẫn ra lá (chủ đề có phạt rượu)", async () => {
+    await useAiKeys(admin, [{ label: "Gemini chậm", apiKey: "AIzaSySLOW_key_for_e2e_000000001" }, OR_KEY]);
+    await setGemini({ cards: ["Hít đất 5 cái", "Phạt một chén nhỏ hoặc hát một câu"] });
+    const t0 = Date.now();
+    const r = await owner.client.post(`/rooms/${roomId}/deck/suggest`, { topic: "Thử thách và phạt chén rượu" });
+    expect(r.status).toBe(200);
+    expect(r.data.cards).toEqual(["Hít đất 5 cái", "Phạt một chén nhỏ hoặc hát một câu"]);
+    expect(Date.now() - t0).toBeLessThan(5000);
+    await useAiKeys(admin, [OK_KEY]);
     await setGemini({});
   });
 });

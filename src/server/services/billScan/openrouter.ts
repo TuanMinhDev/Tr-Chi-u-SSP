@@ -24,11 +24,11 @@ function withJsonInstruction(prompt: string, jsonSchema: object) {
   return `${prompt}\n\nCHỈ trả về MỘT object JSON hợp lệ (không giải thích, không markdown), đúng JSON Schema sau:\n${JSON.stringify(jsonSchema)}`;
 }
 
-function requestBody(model: string, images: Buffer[], prompt: string, jsonSchema: object, stream: boolean) {
+function requestBody(model: string, images: Buffer[], prompt: string, jsonSchema: object, stream: boolean, temperature = 0) {
   return {
     model,
     stream,
-    temperature: 0,
+    temperature,
     response_format: { type: "json_object" },
     messages: [
       {
@@ -125,12 +125,21 @@ export async function streamWithOpenRouter(
   return parseResult(text, "AI không trả về kết quả, bạn nhập tay giúp nhé", "AI trả về dữ liệu hỏng, bạn nhập tay giúp nhé");
 }
 
-/** Gửi ảnh + hướng dẫn, nhận một JSON (không stream) — dùng đọc hoá đơn xe */
-export async function generateJsonWithOpenRouter(apiKey: string, model: string, images: Buffer[], prompt: string, jsonSchema: object) {
-  const res = await call("/chat/completions", apiKey, {
-    method: "POST",
-    body: JSON.stringify(requestBody(model, images, prompt, jsonSchema, false)),
-  });
+/** Gửi ảnh (có thể không ảnh) + hướng dẫn, nhận một JSON (không stream) — đọc hoá đơn xe, viết lá bài */
+export async function generateJsonWithOpenRouter(
+  apiKey: string,
+  model: string,
+  images: Buffer[],
+  prompt: string,
+  jsonSchema: object,
+  opts: { temperature?: number; timeoutMs?: number } = {},
+) {
+  const res = await call(
+    "/chat/completions",
+    apiKey,
+    { method: "POST", body: JSON.stringify(requestBody(model, images, prompt, jsonSchema, false, opts.temperature ?? 0)) },
+    opts.timeoutMs ?? TIMEOUT_MS,
+  );
   const json = (await res.json()) as Chunk & { choices?: { message?: { content?: unknown } }[] };
   if (json.error) throw new OpenRouterError(Number(json.error.code) || 502, String(json.error.message ?? "Lỗi"));
   const text = json.choices?.[0]?.message?.content;

@@ -1,4 +1,4 @@
-/* Đầu Trang chủ: lời chào + ảnh nền bàn trà (ly trà / lá bài tuỳ phòng mình ở), tràn sát hai mép màn hình */
+/* Đầu Trang chủ: lời chào + tên phòng, nền kem tràn sát hai mép màn hình */
 .hero {
   margin: 0 calc(-1 * var(--mantine-spacing-md));
   background: #fdf3ea;
@@ -11,7 +11,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: calc(var(--safe-top) + 14px) var(--mantine-spacing-md) 4px;
+  padding: calc(var(--safe-top) + 14px) var(--mantine-spacing-md) 14px;
 }
 
 .rooms {

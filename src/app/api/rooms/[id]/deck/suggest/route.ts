@@ -3,7 +3,7 @@ import { suggestCards } from "@/server/services/draw/ai";
 import { requireUser } from "@/server/session";
 import { suggestCardsSchema } from "@/server/validators/draw";
 
-export const maxDuration = 60;
+// Không đặt maxDuration riêng: dùng giới hạn mặc định của project như đọc hoá đơn (trước đây 60 giây làm cắt ngang khi Gemini chậm)
 
 /** Nhờ AI viết gợi ý lá bài theo chủ đề (chưa thêm vào bộ — chủ phòng chọn rồi mới thêm) */
 export const POST = route<{ id: string }>(async (req, { id }) => {

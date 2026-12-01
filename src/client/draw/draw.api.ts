@@ -38,7 +38,7 @@ export const drawApis = {
   deleteCard: ({ roomId, cardId }: { roomId: number; cardId: number }): DeckRes => api.delete(uri.card(roomId, cardId)),
   /** exclude: lá đang soạn dở — AI viết lá khác */
   suggest: ({ roomId, topic, exclude }: { roomId: number; topic: string; exclude: string[] }) =>
-    api.post<ApiResponse<ICardSuggestion>>(uri.suggest(roomId), { topic, exclude }, { timeout: 90_000 }),
+    api.post<ApiResponse<ICardSuggestion>>(uri.suggest(roomId), { topic, exclude }, { timeout: 120_000 }),
 };
 
 // -- Bàn bốc thăm --
