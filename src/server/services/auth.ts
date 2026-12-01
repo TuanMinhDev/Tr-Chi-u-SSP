@@ -30,9 +30,10 @@ export async function register(input: RegisterInput): Promise<User> {
         fullName: input.fullName,
         displayName: input.displayName,
         passwordHash: await hashPassword(input.password),
-        bankBin: input.bankBin,
-        bankAccountNo: input.bankAccountNo,
-        bankAccountName: toBankAccountName(input.fullName),
+        // Tài khoản nhận tiền không bắt buộc (vào phòng chia tiền thì joinByCode bắt có)
+        ...(input.bankBin && input.bankAccountNo
+          ? { bankBin: input.bankBin, bankAccountNo: input.bankAccountNo, bankAccountName: toBankAccountName(input.fullName) }
+          : {}),
         gender: input.gender,
         avatar: { ...input.avatar },
       },

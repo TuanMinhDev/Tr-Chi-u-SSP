@@ -2,9 +2,11 @@ import "server-only";
 import type { Prisma, PrismaClient, User } from "@prisma/client";
 import { ROOM_KIND_LABEL } from "@/lib/draw";
 import { generateJoinCode, isJoinCodeShape } from "@/lib/joinCode";
+import { BANK_REQUIRED_MESSAGE } from "../validators/auth";
 import { badRequest, notFound } from "../http";
 import { prisma } from "../prisma";
 import { notifyAdmins } from "./notifications";
+import { bankOf } from "./users";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -43,10 +45,16 @@ export async function lookupRoomByCode(code: string) {
  * Thêm người vào phòng bằng mã — dùng lúc đăng ký (trong transaction) và ở màn chờ.
  * Admin không ở phòng nào; mỗi thành viên ở tối đa một phòng mỗi loại (1 chia tiền + 1 bốc thăm).
  */
-export async function joinByCode(db: Db, user: Pick<User, "id" | "displayName" | "role">, code: string) {
+export async function joinByCode(
+  db: Db,
+  user: Pick<User, "id" | "displayName" | "role" | "bankBin" | "bankAccountNo" | "bankAccountName">,
+  code: string,
+) {
   if (user.role === "ADMIN") throw badRequest("Admin quản lý mọi phòng nên không vào phòng nào", "ADMIN_NO_ROOM");
   const room = await findByCode(code, db);
   if (!room) throw badRequest("Mã phòng không đúng — hỏi lại người gửi mã, hoặc bỏ trống để admin thêm bạn", "BAD_ROOM_CODE");
+  // Phòng chia tiền: phải có tài khoản nhận tiền để người khác chuyển trả khi mình trả quán
+  if (room.kind === "BILL" && !bankOf(user)) throw badRequest(BANK_REQUIRED_MESSAGE, "BANK_REQUIRED");
   const other = await db.roomMember.findFirst({
     where: { userId: user.id, roomId: { not: room.id }, room: { archived: false, kind: room.kind } },
     select: { room: { select: { name: true } } },

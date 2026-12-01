@@ -21,6 +21,30 @@ export const accountNoSchema = z
   .transform((v) => v.replace(/\s+/g, ""))
   .refine((v) => /^[0-9A-Za-z]{4,30}$/.test(v), "Số tài khoản 4–30 ký tự, chỉ gồm chữ và số");
 
+/** Ngân hàng không bắt buộc: "" (hoặc bấm xoá trong ô chọn → null) = chưa có */
+export const optionalBankBinSchema = z
+  .union([z.literal(""), z.null(), bankBinSchema])
+  .default("")
+  .transform((v) => v ?? "");
+/** Số tài khoản không bắt buộc: "" = chưa có */
+export const optionalAccountNoSchema = z
+  .string()
+  .default("")
+  .transform((v) => v.replace(/\s+/g, ""))
+  .refine((v) => v === "" || /^[0-9A-Za-z]{4,30}$/.test(v), "Số tài khoản 4–30 ký tự, chỉ gồm chữ và số");
+
+/**
+ * Ngân hàng + số tài khoản: bỏ trống cả hai được (chưa ở phòng chia tiền), điền một ô thì phải điền ô kia.
+ * Dùng trong .superRefine ở form đăng ký / sửa hồ sơ (cả trình duyệt lẫn máy chủ).
+ */
+export function checkBankPair(v: { bankBin: string; bankAccountNo: string }, ctx: z.RefinementCtx) {
+  if (v.bankBin && !v.bankAccountNo) ctx.addIssue({ code: "custom", path: ["bankAccountNo"], message: "Nhập số tài khoản của ngân hàng đã chọn" });
+  if (!v.bankBin && v.bankAccountNo) ctx.addIssue({ code: "custom", path: ["bankBin"], message: "Chọn ngân hàng của số tài khoản này" });
+}
+
+/** Báo khi vào phòng chia tiền mà chưa có tài khoản nhận tiền */
+export const BANK_REQUIRED_MESSAGE = "Phòng chia tiền cần ngân hàng + số tài khoản để mọi người chuyển tiền cho bạn";
+
 export const loginSchema = z.object({
   /** Số điện thoại (tài khoản admin tạo sẵn đăng nhập bằng "admin") */
   phone: z.string().min(1, "Nhập số điện thoại").transform(normalizePhone),
@@ -28,15 +52,15 @@ export const loginSchema = z.object({
 });
 
 /**
- * Tự đăng ký: Họ tên, biệt danh, SĐT, ngân hàng + STK nhận tiền, mật khẩu,
- * giới tính + avatar (chọn ngẫu nhiên theo giới tính), mã phòng (không bắt buộc — có mã thì vào thẳng phòng).
+ * Tự đăng ký: Họ tên, biệt danh, SĐT, ngân hàng + STK nhận tiền (không bắt buộc — vào phòng chia tiền thì bắt buộc),
+ * mật khẩu, giới tính + avatar (chọn ngẫu nhiên theo giới tính), mã phòng (không bắt buộc — có mã thì vào thẳng phòng).
  */
 export const registerFieldsSchema = z.object({
   fullName: fullNameSchema,
   displayName: nicknameSchema,
   phone: phoneSchema,
-  bankBin: bankBinSchema,
-  bankAccountNo: accountNoSchema,
+  bankBin: optionalBankBinSchema,
+  bankAccountNo: optionalAccountNoSchema,
   password: passwordSchema,
   gender: genderSchema,
   avatar: avatarLookSchema,
@@ -47,10 +71,9 @@ export const registerFieldsSchema = z.object({
 export const avatarMatchesGender = (v: { avatar: z.infer<typeof avatarLookSchema>; gender: z.infer<typeof genderSchema> }) =>
   lookMatchesGender(v.avatar, v.gender);
 
-export const registerSchema = registerFieldsSchema.refine(avatarMatchesGender, {
-  message: "Avatar không hợp giới tính đã chọn",
-  path: ["avatar"],
-});
+export const registerSchema = registerFieldsSchema
+  .refine(avatarMatchesGender, { message: "Avatar không hợp giới tính đã chọn", path: ["avatar"] })
+  .superRefine(checkBankPair);
 
 /** Đổi mật khẩu; `phone` bắt buộc khi tài khoản chưa có SĐT thật (admin tạo sẵn) */
 export const changePasswordSchema = z.object({

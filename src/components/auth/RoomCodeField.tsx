@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, Card, Group, Loader, Text, TextInput } from "@mantine/core";
+import { Alert, Card, Group, Loader, Stack, Text, TextInput } from "@mantine/core";
 import { IconAlertTriangle, IconCircleCheck, IconKey } from "@tabler/icons-react";
 import { useDebouncedValue } from "@mantine/hooks";
 import { useEffect, useState } from "react";
@@ -25,6 +25,7 @@ export function RoomInviteBanner() {
   return (
     <Alert color="teal" radius="lg" icon={<IconCircleCheck size={18} />} title={`Bạn được mời vào ${lookup.data.name}`}>
       Mã phòng {code} đã điền sẵn — đăng ký xong là vào thẳng phòng, không cần nhập mã.
+      {lookup.data.kind === "BILL" && " Đây là phòng chia tiền nên nhớ điền ngân hàng + số tài khoản nhận tiền."}
     </Alert>
   );
 }
@@ -34,8 +35,11 @@ export function RoomInviteBanner() {
  * Mở link "…/register?code=KT7M4Q" thì tự điền sẵn mã.
  */
 export function RoomCodeField() {
-  const { control, setValue } = useFormContext<{ roomCode?: string }>();
+  const { control, setValue } = useFormContext<{ roomCode?: string; bankBin?: string | null; bankAccountNo?: string }>();
   const code = normalizeJoinCode(useWatch({ control, name: "roomCode" }) ?? "");
+  const bankBin = useWatch({ control, name: "bankBin" });
+  const bankAccountNo = useWatch({ control, name: "bankAccountNo" });
+  const hasBank = Boolean(bankBin && bankAccountNo);
   const [debounced] = useDebouncedValue(code, 300);
   const lookup = useLookupRoom(debounced);
   const settled = code === debounced && isJoinCodeShape(code);
@@ -50,12 +54,19 @@ export function RoomCodeField() {
   if (isJoinCodeShape(code) && (!settled || lookup.isLoading)) hint = <Loader size="xs" />;
   if (settled && lookup.data) {
     hint = (
-      <Group gap={6} c="teal.8">
-        <IconCircleCheck size={16} />
-        <Text size="xs" fw={600}>
-          Vào {lookup.data.name} · {lookup.data.memberCount} người
-        </Text>
-      </Group>
+      <Stack gap={4}>
+        <Group gap={6} c="teal.8">
+          <IconCircleCheck size={16} />
+          <Text size="xs" fw={600}>
+            Vào {lookup.data.name} · {lookup.data.memberCount} người
+          </Text>
+        </Group>
+        {lookup.data.kind === "BILL" && !hasBank && (
+          <Text size="xs" c="orange.8" fw={600}>
+            Phòng chia tiền: điền ngân hàng + số tài khoản ở trên để mọi người chuyển trả bạn
+          </Text>
+        )}
+      </Stack>
     );
   }
   if (settled && lookup.isError) {

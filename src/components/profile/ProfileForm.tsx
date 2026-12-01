@@ -45,7 +45,17 @@ export function ProfileForm({ me }: { me: IMe }) {
             <Text fw={700} mt={4}>
               Tài khoản nhận tiền
             </Text>
-            <Field type="select" name="bankBin" label="Ngân hàng" placeholder="Chọn ngân hàng" data={BANK_OPTIONS} searchable leftSection={<IconBuildingBank size={18} />} />
+            <Field
+              type="select"
+              name="bankBin"
+              label="Ngân hàng"
+              description="Ở phòng chia tiền thì cần, để mọi người chuyển trả bạn"
+              placeholder="Chọn ngân hàng"
+              data={BANK_OPTIONS}
+              searchable
+              clearable
+              leftSection={<IconBuildingBank size={18} />}
+            />
             <Field type="text" name="bankAccountNo" label="Số tài khoản" inputMode="numeric" transform={(v) => v.replace(/\s+/g, "")} />
             <Button type="submit" loading={update.isPending}>
               Lưu

@@ -8,6 +8,7 @@ import { toBankAccountName, vietQrUrl } from "@/lib/vietqr";
 import { badRequest, conflict, notFound } from "../http";
 import { prisma } from "../prisma";
 import type { UpdateAvatarInput } from "../validators/avatar";
+import { BANK_REQUIRED_MESSAGE } from "../validators/auth";
 import type { UpdateMeInput, UpdateUserInput } from "../validators/users";
 
 export const hashPassword = (password: string) => bcrypt.hash(password, 10);
@@ -106,15 +107,27 @@ export async function resetPassword(id: number, password: string) {
 export async function updateMe(user: User, input: UpdateMeInput) {
   const phone = input.phone || user.phone;
   await assertPhoneFree(phone, user.id);
+  const hasBank = Boolean(input.bankBin && input.bankAccountNo);
+  // Đang ở phòng chia tiền thì không bỏ trống tài khoản nhận tiền được
+  if (!hasBank) {
+    const billRoom = await prisma.roomMember.findFirst({ where: { userId: user.id, room: { kind: "BILL", archived: false } }, select: { roomId: true } });
+    if (billRoom) throw badRequest(`Bạn đang ở phòng chia tiền — ${BANK_REQUIRED_MESSAGE.charAt(0).toLowerCase()}${BANK_REQUIRED_MESSAGE.slice(1)}`, "BANK_REQUIRED");
+    // Còn người chưa trả mình thì họ cần mã QR → giữ tài khoản
+    const owed = await prisma.billShare.findFirst({
+      where: { userId: { not: user.id }, status: { in: ["PENDING", "CLAIMED", "DISPUTED"] }, bill: { payerId: user.id, status: { not: "DRAFT" } } },
+      select: { id: true },
+    });
+    if (owed) throw badRequest("Còn người chưa trả bạn — giữ tài khoản nhận tiền để họ quét mã chuyển nhé", "BANK_REQUIRED");
+  }
   const updated = await prisma.user.update({
     where: { id: user.id },
     data: {
       fullName: input.fullName,
       displayName: input.displayName,
       phone,
-      bankBin: input.bankBin,
-      bankAccountNo: input.bankAccountNo,
-      bankAccountName: toBankAccountName(input.fullName),
+      bankBin: hasBank ? input.bankBin : null,
+      bankAccountNo: hasBank ? input.bankAccountNo : null,
+      bankAccountName: hasBank ? toBankAccountName(input.fullName) : null,
     },
   });
   return toMe(updated);

@@ -29,7 +29,7 @@ Mỗi trường hợp test có mã `TCxx.y`. Test tự động nằm ở `tests/
 ## A. Tài khoản
 
 ### UC01 · Đăng ký
-**Ai**: khách. **Luồng chính**: nhập họ tên, biệt danh, SĐT, ngân hàng + số tài khoản, mật khẩu, chọn Nam / Nữ (app chọn ngẫu nhiên avatar hợp giới tính), mã phòng (không bắt buộc) → tạo tài khoản và đăng nhập luôn.
+**Ai**: khách. **Luồng chính**: nhập họ tên, biệt danh, SĐT, ngân hàng + số tài khoản (**không bắt buộc**, trừ khi mã phòng là phòng chia tiền — vào / tạo phòng chia tiền sau này cũng cần), mật khẩu, chọn Nam / Nữ (app chọn ngẫu nhiên avatar hợp giới tính), mã phòng (không bắt buộc) → tạo tài khoản và đăng nhập luôn.
 
 | Mã | Trường hợp | Kết quả đúng |
 |---|---|---|
@@ -43,6 +43,8 @@ Mỗi trường hợp test có mã `TCxx.y`. Test tự động nằm ở `tests/
 | TC01.8 | Ngân hàng không có trong danh sách VietQR | 400 |
 | TC01.9 | Thiếu giới tính, avatar lệch giới tính, avatar sai định dạng | 400 |
 | TC01.10 | Tên chủ tài khoản trên mã QR | Lấy từ họ tên, viết hoa không dấu |
+| TC01.11 | Không nhập ngân hàng | Không mã / mã phòng bốc thăm → đăng ký được (chưa có mã QR nhận tiền); mã phòng chia tiền → 400 `BANK_REQUIRED`, không tạo tài khoản |
+| TC01.12 | Chỉ điền ngân hàng hoặc chỉ số tài khoản | 400, báo ở ô còn thiếu |
 
 ### UC02 · Đăng nhập
 | Mã | Trường hợp | Kết quả đúng |
@@ -69,6 +71,7 @@ Mỗi trường hợp test có mã `TCxx.y`. Test tự động nằm ở `tests/
 | TC05.1 | Đổi họ tên, ngân hàng | Tên chủ tài khoản tự cập nhật theo họ tên |
 |---|---|---|
 | TC05.2 | Đổi sang SĐT của người khác | 409 |
+| TC05.4 | Bỏ trống ngân hàng ở hồ sơ | Đang ở phòng chia tiền / còn người nợ mình → 400 `BANK_REQUIRED`; không thì được — nhưng vào / tự tạo phòng chia tiền → 400 `BANK_REQUIRED` |
 | TC05.3 | Tài khoản `admin` sửa hồ sơ, bỏ trống SĐT | Vẫn đăng nhập bằng `admin` |
 
 ### UC06 · Đổi avatar

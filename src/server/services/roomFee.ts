@@ -8,8 +8,10 @@ import { vietQrUrl } from "@/lib/vietqr";
 import { badRequest, forbidden, notFound } from "../http";
 import { prisma } from "../prisma";
 import type { MemberCreateRoomInput, RoomFeeAccountInput } from "../validators/rooms";
+import { BANK_REQUIRED_MESSAGE } from "../validators/auth";
 import { notify, notifyAdmins } from "./notifications";
 import { assertCodeFree } from "./rooms";
+import { bankOf } from "./users";
 
 /**
  * Thành viên tự tạo phòng (chia tiền hoặc bốc thăm). Có phí mở phòng (admin đặt) thì phòng ở trạng thái
@@ -69,6 +71,9 @@ export async function roomFeeQuote() {
 
 export async function createRoomAsMember(viewer: User, input: MemberCreateRoomInput) {
   if (viewer.role === "ADMIN") throw badRequest("Admin tạo phòng ở mục Quản trị › Phòng", "ADMIN_USE_ADMIN_FORM");
+  if (input.kind === "BILL" && !bankOf(viewer)) {
+    throw badRequest(`${BANK_REQUIRED_MESSAGE} — thêm ở Tôi › Sửa hồ sơ trước khi tạo phòng`, "BANK_REQUIRED");
+  }
   const label = ROOM_KIND_LABEL[input.kind].toLowerCase();
   const busy = await prisma.roomMember.findFirst({
     where: { userId: viewer.id, room: { archived: false, kind: input.kind } },

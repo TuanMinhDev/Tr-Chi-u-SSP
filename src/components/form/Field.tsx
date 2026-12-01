@@ -148,7 +148,8 @@ function renderInput(props: FieldProps, field: ControllerRenderProps<FieldValues
           clearable={props.clearable}
           nothingFoundMessage="Không tìm thấy"
           allowDeselect={false}
-          value={field.value === null || field.value === undefined ? null : String(field.value)}
+          // "" = chưa chọn (không hiện nút xoá "×" khi ô còn trống)
+          value={field.value === null || field.value === undefined || field.value === "" ? null : String(field.value)}
           onChange={(v) => field.onChange(props.numeric ? (v ? Number(v) : null) : v)}
         />
       );

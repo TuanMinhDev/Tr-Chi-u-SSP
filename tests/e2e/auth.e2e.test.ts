@@ -93,6 +93,31 @@ describe("UC01 Đăng ký", () => {
   });
 });
 
+describe("UC01b Tài khoản ngân hàng không bắt buộc (trừ phòng chia tiền)", () => {
+  it("TC01.11 không nhập ngân hàng: không mã / mã phòng bốc thăm → đăng ký được; mã phòng chia tiền → 400 BANK_REQUIRED, không tạo tài khoản", async () => {
+    const free = new Client();
+    expect((await free.post("/auth/register", body({ bankBin: "", bankAccountNo: "" }))).status).toBe(201);
+    expect((await free.get("/auth/me")).data.bank).toBeNull();
+
+    await admin.put("/admin/room-fee", { amount: 0 });
+    const host = await registerUser("ChuBoc");
+    const drawCode = `BOC${tag().toUpperCase()}`;
+    expect((await host.client.post("/rooms", { kind: "DRAW", name: "Bốc không cần NH", joinCode: drawCode })).status).toBe(201);
+    expect((await new Client().post("/auth/register", body({ bankBin: null, bankAccountNo: "", roomCode: drawCode }))).status).toBe(201);
+
+    const phone = freshPhone();
+    const bill = await new Client().post("/auth/register", body({ phone, bankBin: "", bankAccountNo: "", roomCode: room.joinCode }));
+    expect(bill.status).toBe(400);
+    expect(bill.error?.code).toBe("BANK_REQUIRED");
+    expect(await db.user.findFirst({ where: { phone } })).toBeNull();
+  });
+
+  it("TC01.12 chọn ngân hàng mà thiếu số tài khoản (hoặc ngược lại) → 400", async () => {
+    expect((await new Client().post("/auth/register", body({ bankAccountNo: "" }))).status).toBe(400);
+    expect((await new Client().post("/auth/register", body({ bankBin: "" }))).status).toBe(400);
+  });
+});
+
 describe("UC02 Đăng nhập", () => {
   it("TC02.1 đúng SĐT + mật khẩu → 200 và có phiên", async () => {
     const u = await registerUser("Login");
@@ -190,6 +215,24 @@ describe("UC05 Sửa hồ sơ", () => {
     const r = await u.client.put("/me", { fullName: "Trần Thị Hoa", displayName: "Hoa", phone: u.phone, bankBin: "970436", bankAccountNo: "0123456789" });
     expect(r.status).toBe(200);
     expect(r.data.bank).toMatchObject({ accountName: "TRAN THI HOA", shortName: "Vietcombank" });
+  });
+
+  it("TC05.4 bỏ trống ngân hàng: đang ở phòng chia tiền → 400; không ở phòng nào → được, nhưng chưa vào / tạo phòng chia tiền được", async () => {
+    const inBill = await registerUser("NHPhong", { roomCode: room.joinCode });
+    const blocked = await inBill.client.put("/me", { fullName: inBill.fullName, displayName: "NHPhong", phone: inBill.phone, bankBin: "", bankAccountNo: "" });
+    expect(blocked.status).toBe(400);
+    expect(blocked.error?.code).toBe("BANK_REQUIRED");
+
+    const alone = await registerUser("NHLe");
+    const cleared = await alone.client.put("/me", { fullName: alone.fullName, displayName: "NHLe", phone: alone.phone, bankBin: null, bankAccountNo: "" });
+    expect(cleared.status).toBe(200);
+    expect(cleared.data.bank).toBeNull();
+    const join = await alone.client.post("/rooms/join", { code: room.joinCode });
+    expect(join.status).toBe(400);
+    expect(join.error?.code).toBe("BANK_REQUIRED");
+    const create = await alone.client.post("/rooms", { kind: "BILL", name: "Phòng không NH", joinCode: `NH${tag().toUpperCase()}` });
+    expect(create.status).toBe(400);
+    expect(create.error?.code).toBe("BANK_REQUIRED");
   });
 
   it("TC05.2 đổi sang SĐT người khác → 409", async () => {
