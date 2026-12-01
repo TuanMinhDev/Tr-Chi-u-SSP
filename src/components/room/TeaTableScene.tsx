@@ -16,10 +16,11 @@ export interface Seat {
   isMe: boolean;
 }
 
-/** Mỗi bàn tối đa 5 ghế cho thoáng; 6–10 người thì kê thêm bàn thứ hai */
+/** Mỗi bàn (một hàng người) tối đa 5 ghế cho thoáng */
 export const SEATS_PER_TABLE = 5;
-/** Tối đa 2 bàn; đông hơn thì ghế cuối hiện "+N" */
-export const MAX_SEATS = SEATS_PER_TABLE * 2;
+/** Tối đa 3 bàn (3 hàng): mọi người đều hiện mặt, chỉ khi quá 15 người ghế cuối mới là "+N" */
+export const MAX_TABLES = 3;
+export const MAX_SEATS = SEATS_PER_TABLE * MAX_TABLES;
 
 const W = 360;
 /** Phần tường phía trên bàn đầu (dây cờ, đèn) */
@@ -83,10 +84,13 @@ interface Table {
   moreX: number | null;
 }
 
-/** Xếp chỗ: ≤5 người ngồi 1 bàn, đông hơn chia đều 2 bàn (bàn trên nhiều hơn nếu lẻ) */
+/** Xếp chỗ: ≤5 người ngồi 1 bàn; đông hơn kê 2–3 bàn chia đều (7 người → 4 + 3, 11 người → 4 + 4 + 3) */
 function arrange(seats: Seat[], extra: number): Table[] {
   const columns = seats.length + (extra > 0 ? 1 : 0);
-  const counts = columns <= SEATS_PER_TABLE ? [columns] : [Math.ceil(columns / 2), Math.floor(columns / 2)];
+  const rows = Math.min(MAX_TABLES, Math.max(1, Math.ceil(columns / SEATS_PER_TABLE)));
+  const base = Math.floor(columns / rows);
+  // Lẻ thì các bàn trên ngồi thêm một người
+  const counts = Array.from({ length: rows }, (_, row) => base + (row < columns % rows ? 1 : 0));
   let next = 0;
   return counts.map((count, row) => {
     const slot = Math.min(MAX_SLOT, W / count);
@@ -108,7 +112,7 @@ function nameTag(name: string, maxW: number) {
 
 /**
  * Cảnh bàn trà hoạt hình: mỗi người trong phòng là một nhân vật ngồi sau ly món hay gọi, tên ở bảng gỗ.
- * Đông hơn 5 người thì chia 2 bàn để không chật. Chạm (hoặc Enter) vào một người → nhân vật nhảy lên và chọn người đó.
+ * Đông hơn 5 người thì kê 2–3 bàn (mỗi bàn một hàng) để ai cũng hiện mặt, không chật. Chạm (hoặc Enter) vào một người → nhân vật nhảy lên và chọn người đó.
  */
 export function TeaTableScene({ seats, extra, selectedId, onSelect, cards, turnUserId = null, interactive = true, label }: Props) {
   const [hop, setHop] = useState<number | null>(null);

@@ -4,7 +4,7 @@ import { MAX_SEATS, type Seat } from "./TeaTableScene";
 
 /**
  * Ghế quanh bàn trà của một phòng: mình ngồi đầu bàn, ly trước mặt là món hay gọi nhất.
- * Đông quá số ghế thì chừa ghế cuối cho ô "+N" (`extra` = số người không có ghế). Mặc định 2 bàn.
+ * Mặc định tối đa 3 bàn (15 ghế); đông hơn thì chừa ghế cuối cho ô "+N" (`extra` = số người không có ghế).
  */
 export function roomSeats(room: Pick<IRoom, "members" | "favorites">, meId: number, maxSeats = MAX_SEATS): { seats: Seat[]; extra: number } {
   const favorites = room.favorites as Record<number, string>;

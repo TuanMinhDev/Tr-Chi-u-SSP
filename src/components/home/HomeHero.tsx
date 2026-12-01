@@ -8,7 +8,7 @@ import type { IRoom } from "@/client/rooms/rooms.type";
 import { UserAvatar } from "@/components/avatar/UserAvatar";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { roomSeats } from "@/components/room/roomSeats";
-import { SEATS_PER_TABLE, TeaTableScene } from "@/components/room/TeaTableScene";
+import { TeaTableScene } from "@/components/room/TeaTableScene";
 import classes from "./HomeHero.module.css";
 
 interface Props {
@@ -25,8 +25,8 @@ interface Props {
  */
 export function HomeHero({ me, billRoom, drawRoom, turnUserId }: Props) {
   const sceneRoom = billRoom ?? drawRoom;
-  // Ảnh nền chỉ một bàn cho gọn; phòng đông thì ghế cuối là "+N"
-  const { seats, extra } = sceneRoom ? roomSeats(sceneRoom, me.id, SEATS_PER_TABLE) : { seats: [], extra: 0 };
+  // Ảnh nền hiện đủ mọi người: đông hơn 5 người thì 2–3 hàng (bàn), chỉ quá 15 người mới có ô "+N"
+  const { seats, extra } = sceneRoom ? roomSeats(sceneRoom, me.id) : { seats: [], extra: 0 };
   const cards = billRoom && drawRoom ? "fan" : drawRoom ? "each" : undefined;
   const names = [billRoom, drawRoom].filter(Boolean).map((r) => r!.name).join(" và ");
 
