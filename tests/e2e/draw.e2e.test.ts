@@ -185,6 +185,20 @@ describe("UC41b AI viết lá khi Gemini chậm", () => {
   });
 });
 
+describe("UC41c AI viết lá: model không nhận mức suy nghĩ ít", () => {
+  it("TC41.6 Gemini báo không hỗ trợ suy nghĩ MINIMAL → tự hỏi lại kiểu thường, vẫn ra lá; key không bị ghi lỗi", async () => {
+    const [key] = await useAiKeys(admin, [{ label: "Gemini không suy nghĩ ít", apiKey: "AIzaSyNOTHINK_key_for_e2e_00000001" }]);
+    await setGemini({ cards: ["Kể tên 3 món ăn bạn ghét", "Đổi chỗ với người bên phải"] });
+    const r = await owner.client.post(`/rooms/${roomId}/deck/suggest`, { topic: "Tiệc lớp" });
+    expect(r.status).toBe(200);
+    expect(r.data.cards).toEqual(["Kể tên 3 món ăn bạn ghét", "Đổi chỗ với người bên phải"]);
+    const keys = (await admin.get("/admin/ai/keys")).data as { id: number; lastError: string | null }[];
+    expect(keys.find((k) => k.id === key)?.lastError ?? null).toBeNull();
+    await useAiKeys(admin, [OK_KEY]);
+    await setGemini({});
+  });
+});
+
 describe("UC42 Bốc thăm theo lượt", () => {
   beforeAll(async () => {
     await owner.client.post(`/rooms/${roomId}/deck`, { contents: ["Lá D"] });

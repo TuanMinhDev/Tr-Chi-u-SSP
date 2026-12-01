@@ -3,6 +3,7 @@ import { randomInt } from "node:crypto";
 import type { User } from "@prisma/client";
 import { cleanCardText, DRAW_CARD_MAX, findSimilarCard } from "@/lib/draw";
 import { badRequest } from "../../http";
+import { config } from "../../config";
 import { prisma } from "../../prisma";
 import { StreamBrokenError } from "../billScan/failure";
 import { withAnyKey } from "../billScan/keys";
@@ -26,20 +27,47 @@ const cardsSchema = {
 /** Lá AI đã gợi ý được nhớ bấy lâu để người sau (và chính mình) không nhận lại */
 const IDEA_KEEP_MS = 24 * 3_600_000;
 
-/** Xin dư vài lá (¼ số lá, ít nhất 4): lá nào trùng / na ná lá đã có thì bỏ, vẫn đủ số lá */
-const extraFor = (count: number) => Math.max(4, Math.ceil(count / 4));
+/** Xin dư vài lá (⅓ số lá, ít nhất 2): lá nào trùng / na ná lá đã có thì bỏ, vẫn đủ số lá */
+const extraFor = (count: number) => Math.max(2, Math.ceil(count / 3));
 
 /**
- * Viết lá bài: sáng tạo (mỗi lần một khác) và không chờ lâu. Có key dự phòng (OpenRouter) thì Gemini chưa trả lời
- * sau 25 giây là chuyển; không có thì chờ Gemini tới 50 giây. OpenRouter tối đa 30 giây. Tổng vẫn dưới 60 giây.
+ * Chia thành vài lượt gọi AI chạy SONG SONG, mỗi lượt một kiểu lá riêng (đỡ trùng nhau, một lượt lỗi vẫn có lá):
+ * 20 lá → 10 + 10. Không chia nhỏ hơn để mỗi lần bấm ít lượt gọi (gói miễn phí giới hạn số lần mỗi phút).
  */
-const CARD_TEMPERATURE = 0.9;
-function cardTimeoutMs(provider: AiCall["provider"], hasFallback: boolean) {
-  if (provider === "OPENROUTER") return 30_000;
-  return hasFallback ? 25_000 : 50_000;
+const BATCH_SIZE = 10;
+const ANGLES = [
+  "thử thách / hành động vui làm ngay tại bàn, hoặc câu hỏi để trả lời / kể chuyện",
+  "phần quà, quyền lợi nhỏ hoặc hình phạt nhẹ",
+];
+function splitBatches(count: number): number[] {
+  const batches = Math.max(1, Math.ceil(count / BATCH_SIZE));
+  return Array.from({ length: batches }, (_, i) => Math.floor(count / batches) + (i < count % batches ? 1 : 0));
 }
 
-function buildPrompt(topic: string, count: number, avoid: string[]) {
+/**
+ * Viết lá bài: sáng tạo (mỗi lần một khác), Gemini suy nghĩ ít nhất, dùng model "lite" (config.cardAiModel) cho nhanh;
+ * model lite lỗi thì thử model chính của admin, rồi mới tới key dự phòng (OpenRouter).
+ * Hạn giờ: lite 12 giây · model chính 12 giây (có dự phòng) / 30 giây (không) · OpenRouter 25 giây
+ * → các lượt chạy song song, cả lần viết luôn dưới 50 giây (Vercel cắt ở 60 giây).
+ */
+const CARD_TEMPERATURE = 0.9;
+const LITE_TIMEOUT_MS = 12_000;
+function cardTimeoutMs(provider: AiCall["provider"], hasFallback: boolean) {
+  if (provider === "OPENROUTER") return 25_000;
+  return hasFallback ? 12_000 : 30_000;
+}
+
+/** Một lượt viết lá với một key: Gemini thử model lite trước, lỗi thì model chính; OpenRouter gọi thẳng */
+function writeCards(call: AiCall, hasFallback: boolean, prompt: string) {
+  const opts = { temperature: CARD_TEMPERATURE, timeoutMs: cardTimeoutMs(call.provider, hasFallback), quickThinking: true };
+  const lite = config.cardAiModel();
+  if (call.provider !== "GEMINI" || call.model === lite) return generateJson(call, [], prompt, cardsSchema, opts);
+  return generateJson({ ...call, model: lite }, [], prompt, cardsSchema, { ...opts, timeoutMs: LITE_TIMEOUT_MS }).catch(() =>
+    generateJson(call, [], prompt, cardsSchema, opts),
+  );
+}
+
+function buildPrompt(topic: string, count: number, avoid: string[], angle?: string) {
   return [
     "Bạn viết nội dung cho các lá bài của trò chơi bốc thăm theo lượt, chơi trong nhóm bạn bè / đồng nghiệp người Việt.",
     `Chủ đề: "${topic}".`,
@@ -48,6 +76,7 @@ function buildPrompt(topic: string, count: number, avoid: string[]) {
     "Lịch sự, vui vẻ, không thô tục, không nguy hiểm, không đánh số đầu dòng.",
     "Chủ đề có rượu bia (vd phạt uống) thì được viết, nhưng chỉ phạt nhẹ (một chén / một ngụm), không ép uống nhiều,",
     "và xen thêm thử thách vui không cần uống để ai không uống được vẫn chơi được.",
+    angle ? `Lần này chỉ viết kiểu lá: ${angle} (vẫn đúng chủ đề).` : "",
     avoid.length > 0 ? `Các lá đã có (KHÔNG viết lại, KHÔNG viết ý na ná, mỗi lá mới phải là một ý khác hẳn): ${avoid.slice(-80).join(" | ")}.` : "",
     "Các lá trong lần này cũng phải khác ý nhau.",
     `Mã lần viết ${randomInt(1_000_000)} — mỗi lần hãy viết các ý khác nhau.`,
@@ -69,17 +98,20 @@ export async function suggestCards(viewer: User, roomId: number, { topic, count,
   // Lá gần đây xếp cuối: prompt chỉ gửi 80 lá cuối cho AI tránh
   const avoid = [...deck.map((c) => c.content), ...ideas.map((i) => i.content), ...drafts];
 
-  let raw: unknown;
-  try {
-    raw = await withAnyKey(
-      (call, { hasFallback }) =>
-        generateJson(call, [], buildPrompt(topic, count + extraFor(count), avoid), cardsSchema, {
-          temperature: CARD_TEMPERATURE,
-          timeoutMs: cardTimeoutMs(call.provider, hasFallback),
-        }),
-      "deck-ai",
-    );
-  } catch (err) {
+  // Các lượt chạy song song; lượt nào lỗi thì bỏ, còn ít nhất một lượt có lá là được
+  const batches = splitBatches(count);
+  const results = await Promise.allSettled(
+    batches.map((size, i) =>
+      withAnyKey(
+        (call, { hasFallback }) =>
+          writeCards(call, hasFallback, buildPrompt(topic, size + extraFor(size), avoid, batches.length > 1 ? ANGLES[i % ANGLES.length] : undefined)),
+        "deck-ai",
+      ),
+    ),
+  );
+  const done = results.filter((r): r is PromiseFulfilledResult<unknown> => r.status === "fulfilled").map((r) => r.value);
+  if (done.length === 0) {
+    const err = (results[0] as PromiseRejectedResult).reason as unknown;
     if (err instanceof ScanError || err instanceof StreamBrokenError) {
       // Lỗi chung của phần đọc ảnh có nhắc "hoá đơn" → nói lại cho đúng việc đang làm
       const message = /hoá đơn|nhập tay|nhập số tiền/.test(err.message) && !/key AI/.test(err.message)
@@ -90,7 +122,7 @@ export async function suggestCards(viewer: User, roomId: number, { topic, count,
     throw err;
   }
 
-  const list = Array.isArray((raw as { cards?: unknown })?.cards) ? ((raw as { cards: unknown[] }).cards) : [];
+  const list = done.flatMap((raw) => (Array.isArray((raw as { cards?: unknown })?.cards) ? (raw as { cards: unknown[] }).cards : []));
   const candidates = list
     .filter((item): item is string => typeof item === "string")
     .map((item) => cleanCardText(item.replace(/^\s*(\d+[.)]|[-•*])\s*/, "")))

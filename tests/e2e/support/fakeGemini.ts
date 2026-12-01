@@ -163,6 +163,10 @@ export function startFakeGemini(port: number) {
     if (key.includes("INVALID")) {
       return json(400, { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT" } });
     }
+    // Model không nhận mức suy nghĩ MINIMAL (app phải tự hỏi lại kiểu thường)
+    if (key.includes("NOTHINK") && req.method === "POST" && body.includes("thinkingConfig")) {
+      return json(400, { error: { code: 400, message: "Thinking level MINIMAL is not supported for this model.", status: "INVALID_ARGUMENT" } });
+    }
     // Hàng chờ Google kẹt: trả lời sau 5 giây (app chạy test với AI_FIRST_TOKEN_TIMEOUT_MS nhỏ hơn thì phải bỏ, sang key dự phòng)
     if (key.includes("SLOW") && req.method === "POST") await new Promise((r) => setTimeout(r, 5000));
     if (key.includes("BUSY") && req.method === "POST") {

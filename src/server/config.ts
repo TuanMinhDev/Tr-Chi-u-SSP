@@ -21,6 +21,12 @@ export const config = {
    * Đã thử 27/11/2026: Nemotron VL đọc đúng hoá đơn; Gemma 4 :free hay bị "rate-limited upstream" (dùng chung hạn mức).
    */
   defaultOpenRouterModel: "nvidia/nemotron-3.5-super-vl:free",
+  /**
+   * Model Gemini viết lá bài (chỉ cần chữ). Đo thật 01/12/2026: gemini-3.5-flash-lite viết 10 lá trong 1,8 giây,
+   * trong khi gemini-3.5-flash / 3.8-flash báo quá tải (503) hoặc treo > 90 giây. Lỗi / bị ngừng thì app tự quay về
+   * model chính admin chọn. Đổi bằng biến CARD_AI_MODEL.
+   */
+  cardAiModel: () => process.env.CARD_AI_MODEL?.trim() || "gemini-3.5-flash-lite",
   /** Đổi được để test với OpenRouter giả */
   openRouterBaseUrl: () => (process.env.OPENROUTER_BASE_URL?.trim() || "https://openrouter.ai/api/v1").replace(/\/$/, ""),
 };

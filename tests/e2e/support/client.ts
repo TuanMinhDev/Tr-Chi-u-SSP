@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import sharp from "sharp";
 import { randomLook, seededRandom, type Gender } from "../../../src/lib/avatar/look";
@@ -56,7 +57,11 @@ export class Client {
   }
 }
 
-let seq = Date.now() % 1_000_000;
+/**
+ * Bắt đầu ngẫu nhiên trong 100 triệu số (mỗi file test tự khởi tạo lại): trước đây dùng Date.now() % 1 triệu nên
+ * database test chạy nhiều lần (hàng nghìn tài khoản) hay sinh trùng SĐT → đăng ký báo 409.
+ */
+let seq = randomInt(0, 99_000_000);
 /** SĐT di động chưa ai dùng (đầu 09, 10 số) */
 export const freshPhone = () => `09${String(++seq).padStart(8, "0").slice(-8)}`;
 

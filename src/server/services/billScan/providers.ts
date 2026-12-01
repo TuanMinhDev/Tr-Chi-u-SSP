@@ -21,6 +21,8 @@ export function streamJson(c: AiCall, images: Buffer[], prompt: string, jsonSche
 export interface GenerateOptions {
   temperature?: number;
   timeoutMs?: number;
+  /** Gemini: suy nghĩ ít nhất (việc nhẹ như viết lá bài) — model không hỗ trợ thì tự hỏi lại kiểu thường */
+  quickThinking?: boolean;
 }
 
 export function generateJson(c: AiCall, images: Buffer[], prompt: string, jsonSchema: object, opts: GenerateOptions = {}) {

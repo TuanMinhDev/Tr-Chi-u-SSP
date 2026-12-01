@@ -1,5 +1,5 @@
 import "server-only";
-import { ApiError, GoogleGenAI } from "@google/genai";
+import { ApiError, GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { StreamBrokenError, type AiFailure } from "./failure";
 import { ScanError } from "./schema";
 
@@ -102,19 +102,33 @@ export async function generateJsonWithGemini(
   images: Buffer[],
   prompt: string,
   jsonSchema: object,
-  opts: { temperature?: number; timeoutMs?: number } = {},
+  opts: { temperature?: number; timeoutMs?: number; quickThinking?: boolean } = {},
 ) {
   const timer = deadline(opts.timeoutMs ? Math.min(opts.timeoutMs, firstTokenTimeoutMs()) : firstTokenTimeoutMs());
-  const res = await new GoogleGenAI({ apiKey }).models
-    .generateContent({
-    model,
+  const ai = new GoogleGenAI({ apiKey });
+  const ask = (quick: boolean) =>
+    ai.models.generateContent({
+      model,
       contents: [
         {
           role: "user",
           parts: [...images.map((image) => ({ inlineData: { mimeType: "image/jpeg", data: image.toString("base64") } })), { text: prompt }],
         },
       ],
-      config: { responseMimeType: "application/json", responseJsonSchema: jsonSchema, temperature: opts.temperature ?? 0, abortSignal: timer.signal },
+      config: {
+        responseMimeType: "application/json",
+        responseJsonSchema: jsonSchema,
+        temperature: opts.temperature ?? 0,
+        abortSignal: timer.signal,
+        // Việc nhẹ (viết lá bài) không cần "suy nghĩ" lâu → trả lời nhanh hơn nhiều
+        ...(quick ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } } : {}),
+      },
+    });
+  const res = await ask(Boolean(opts.quickThinking))
+    .catch((err: unknown) => {
+      // Model không nhận mức suy nghĩ MINIMAL → hỏi lại kiểu thường (vẫn trong cùng hạn giờ)
+      if (opts.quickThinking && err instanceof ApiError && err.status === 400 && /thinking/i.test(err.message)) return ask(false);
+      throw err;
     })
     .catch((err: unknown) => {
       throw timer.wrap(err);
