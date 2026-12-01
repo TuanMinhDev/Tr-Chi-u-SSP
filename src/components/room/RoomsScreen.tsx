@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Group, ScrollArea, Stack, Text } from "@mantine/core";
+import { Button, Group, Stack, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconCards, IconKey, IconPlus, IconReceipt, IconUsersGroup } from "@tabler/icons-react";
 import { useState } from "react";
@@ -20,11 +20,12 @@ import { RoomView } from "./RoomView";
  * tự tạo phòng (có thể có phí) hoặc nhập mã vào thêm phòng.
  * Admin: không ở phòng nào, thấy mọi phòng, tạo phòng, duyệt phòng thành viên tạo, đặt phí mở phòng.
  */
-export function RoomsScreen() {
+export function RoomsScreen({ roomParam = null }: { roomParam?: number | null }) {
   const me = useGetMe().data;
   const isAdmin = me?.role === "ADMIN";
   const rooms = useGetRooms();
-  const [roomId, setRoomId] = useState<number | null>(null);
+  // ?room=12 (bấm tên phòng ở menu trái máy tính) chọn sẵn phòng đó
+  const [roomId, setRoomId] = useState<number | null>(roomParam);
   const [createOpened, create] = useDisclosure(false);
   const [joinOpened, joinSheet] = useDisclosure(false);
 
@@ -64,24 +65,14 @@ export function RoomsScreen() {
           return (
             <Stack gap="md" className="tc-page">
               {list.length > 1 && (
-                <ScrollArea type="never" offsetScrollbars={false}>
-                  <Group gap={8} wrap="nowrap">
-                    {list.map((r) => (
-                      <Button
-                        key={r.id}
-                        size="sm"
-                        radius="xl"
-                        variant={r.id === current.id ? "filled" : "default"}
-                        onClick={() => setRoomId(r.id)}
-                        aria-pressed={r.id === current.id}
-                        style={{ flex: "none" }}
-                        leftSection={r.kind === "DRAW" ? <IconCards size={16} /> : <IconReceipt size={16} />}
-                      >
-                        {r.name} · {r.members.length}
-                      </Button>
-                    ))}
-                  </Group>
-                </ScrollArea>
+                <div className="tc-chips" role="group" aria-label="Chọn phòng">
+                  {list.map((r) => (
+                    <button key={r.id} type="button" className="tc-chip" aria-pressed={r.id === current.id} onClick={() => setRoomId(r.id)}>
+                      {r.kind === "DRAW" ? <IconCards size={15} /> : <IconReceipt size={15} />}
+                      {r.name} · {r.members.length}
+                    </button>
+                  ))}
+                </div>
               )}
               <RoomView room={current} meId={me?.id ?? 0} isAdmin={isAdmin} />
               {!isAdmin && (

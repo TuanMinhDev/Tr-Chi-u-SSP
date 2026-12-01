@@ -1,117 +1,111 @@
 "use client";
 
-import { Box, Card, Group, Stack, Text } from "@mantine/core";
-import { IconChevronRight, IconReceipt, IconSparkles } from "@tabler/icons-react";
-import Link from "next/link";
+import { Stack, Text } from "@mantine/core";
+import { IconSparkles } from "@tabler/icons-react";
 import { useGetMe } from "@/client/auth/auth.api";
 import { useGetDraw, useGetDrawHistory } from "@/client/draw/draw.api";
 import { useGetPaymentSummary } from "@/client/payments/payments.api";
 import { useGetRooms } from "@/client/rooms/rooms.api";
 import { BalanceHero } from "@/components/home/BalanceHero";
-import { DrawTurnCard } from "@/components/home/DrawTurnCard";
+import classes from "@/components/home/Home.module.css";
+import { DrawHero, DrawTurnStrip, RecentPicks } from "@/components/home/HomeDraw";
 import { HomeHero } from "@/components/home/HomeHero";
+import { HomeStart } from "@/components/home/HomeStart";
+import { HomeTiles } from "@/components/home/HomeTiles";
+import { RecentActivity } from "@/components/home/RecentActivity";
 import { RefundsToGet, RefundsToSend } from "@/components/home/RefundLists";
-import { ToPayList } from "@/components/home/ToPayList";
-import { ToReceiveList } from "@/components/home/ToReceiveList";
+import { todoCount, TodoList } from "@/components/home/TodoList";
 import { CardSkeleton, QueryState } from "@/components/QueryState";
-import { JoinRoomCard } from "@/components/room/JoinRoomCard";
 import { Section } from "@/components/Section";
-import { formatVnd, sum } from "@/lib/money";
 
-/** Tổng tiền của cả mục, hiện bên phải tiêu đề */
-function SectionTotal({ value, color }: { value: number; color: string }) {
-  return (
-    <Text size="sm" c="dimmed">
-      Tổng{" "}
-      <Text span fw={800} c={color} className="tabular-nums">
-        {formatVnd(value)}
-      </Text>
-    </Text>
-  );
-}
-
+/**
+ * Trang chủ theo phòng mình ở (người dùng chốt 01/12/2026):
+ * - chưa có phòng: nhập mã / tự tạo phòng;
+ * - có phòng chia tiền: thẻ số dư nâu, ô lối tắt, "Việc cần làm" gom mọi khoản (máy tính: cột phải là hoạt động);
+ * - chỉ phòng bốc thăm: thẻ nâu "đang tới lượt ai" + lá vừa bốc, không có phần tiền (trừ khi còn nợ cũ);
+ * - ở cả hai: phần tiền + thẻ "tới lượt bốc".
+ */
 export default function HomePage() {
   const me = useGetMe().data;
   const summary = useGetPaymentSummary();
   const rooms = useGetRooms();
   const isAdmin = me?.role === "ADMIN";
-  // Người mới chưa vào phòng nào (không có mã lúc đăng ký): chờ admin thêm hoặc nhập mã ở đây
   const noRoom = !isAdmin && rooms.data?.length === 0;
   const billRoom = rooms.data?.find((r) => r.kind === "BILL") ?? null;
   const drawRoom = isAdmin ? null : (rooms.data?.find((r) => r.kind === "DRAW") ?? null);
+  const drawOnly = drawRoom !== null && billRoom === null;
   // Trang chủ hỏi bàn bốc thưa hơn trang Bốc bài (5 giây / lần)
   const draw = useGetDraw(drawRoom?.id ?? null, 5000);
-  const drawHistory = useGetDrawHistory(drawRoom && !billRoom ? drawRoom.id : null);
-  // Chỉ ở phòng bốc thăm và không còn khoản tiền nào thì ẩn phần tiền
-  const showMoney = isAdmin || billRoom !== null || !drawRoom;
+  const drawHistory = useGetDrawHistory(drawOnly ? drawRoom.id : null);
+
+  if (!me) return null;
 
   return (
-    <Stack gap="lg">
-      {me && <HomeHero me={me} billRoom={billRoom} drawRoom={drawRoom} />}
+    <div className={classes.page}>
+      <HomeHero me={me} billRoom={billRoom} drawRoom={drawRoom} />
 
-      {noRoom && <JoinRoomCard />}
+      {noRoom ? (
+        <HomeStart />
+      ) : (
+        <div className={classes.grid}>
+          <div className={classes.col}>
+            {drawOnly && draw.data && <DrawHero state={draw.data} meId={me.id} />}
 
-      {draw.data && me && <DrawTurnCard state={draw.data} history={drawHistory.data} meId={me.id} />}
+            <QueryState query={summary} loader={drawOnly ? <></> : <CardSkeleton count={1} height={120} />}>
+              {(data) => {
+                const count = todoCount(data.toPay, data.payTo, data.toReceive);
+                const hasMoney = count + data.refundsToSend.length + data.refundsToGet.length > 0;
+                // Chỉ ở phòng bốc thăm và không còn khoản tiền nào → ẩn phần tiền
+                if (drawOnly && !hasMoney) return <HomeTiles billRoom={false} drawRoomId={drawRoom.id} />;
+                return (
+                  <Stack gap={16}>
+                    <BalanceHero summary={data} billsLink={billRoom !== null || isAdmin} />
+                    <HomeTiles billRoom={!drawOnly} drawRoomId={drawRoom?.id ?? null} />
+                    {draw.data && !drawOnly && (
+                      <div className={classes.mobileOnly}>
+                        <DrawTurnStrip state={draw.data} meId={me.id} />
+                      </div>
+                    )}
 
-      <QueryState query={summary} loader={<CardSkeleton count={1} height={120} />}>
-        {(data) => {
-          const hasMoney = data.toPay.length + data.toReceive.length + data.refundsToSend.length + data.refundsToGet.length > 0;
-          if (!showMoney && !hasMoney) return null;
-          return (
-          <Stack gap="lg">
-            <BalanceHero summary={data} />
+                    {count > 0 && (
+                      <Section title="Việc cần làm" action={`${count} việc`}>
+                        <TodoList toPay={data.toPay} payTo={data.payTo} toReceive={data.toReceive} />
+                      </Section>
+                    )}
 
-            {/* Ở cả hai loại phòng: thanh tab dưới không có Hoá đơn → lối vào ở đây (máy tính đã có ở menu trên) */}
-            {billRoom && drawRoom && (
-              <Box hiddenFrom="sm">
-                <Card component={Link} href="/bills" padding="sm" className="tc-press" style={{ textDecoration: "none" }}>
-                  <Group wrap="nowrap" gap="sm">
-                    <IconReceipt size={20} color="var(--mantine-color-brand-7)" />
-                    <Text fw={700} style={{ flex: 1 }}>
-                      Hoá đơn & thống kê
-                    </Text>
-                    <IconChevronRight size={18} color="var(--mantine-color-gray-5)" />
-                  </Group>
-                </Card>
-              </Box>
-            )}
+                    {data.refundsToSend.length > 0 && (
+                      <Section title="Cần hoàn lại (người khác trả thừa)">
+                        <RefundsToSend items={data.refundsToSend} />
+                      </Section>
+                    )}
 
-            {data.toPay.length > 0 && (
-              <Section title="Bạn cần trả" action={<SectionTotal value={sum(data.toPay.map((i) => i.amount))} color="red.7" />}>
-                <ToPayList items={data.toPay} payTo={data.payTo} />
-              </Section>
-            )}
+                    {data.refundsToGet.length > 0 && (
+                      <Section title="Được hoàn lại">
+                        <RefundsToGet items={data.refundsToGet} />
+                      </Section>
+                    )}
 
-            {data.toReceive.length > 0 && (
-              <Section
-                title="Chờ người khác trả bạn"
-                action={<SectionTotal value={sum(data.toReceive.map((i) => i.amount))} color="teal.8" />}
-              >
-                <ToReceiveList items={data.toReceive} />
-              </Section>
-            )}
+                    {!hasMoney && (
+                      <Text size="sm" c="dimmed" ta="center">
+                        <IconSparkles size={14} style={{ verticalAlign: -2 }} /> Không ai nợ ai — sạch sẽ!
+                      </Text>
+                    )}
+                  </Stack>
+                );
+              }}
+            </QueryState>
 
-            {data.refundsToSend.length > 0 && (
-              <Section title="Cần hoàn lại (người khác trả thừa)">
-                <RefundsToSend items={data.refundsToSend} />
-              </Section>
-            )}
+            {drawOnly && drawHistory.data && <RecentPicks history={drawHistory.data} meId={me.id} offline={drawHistory.isError} />}
+          </div>
 
-            {data.refundsToGet.length > 0 && (
-              <Section title="Được hoàn lại">
-                <RefundsToGet items={data.refundsToGet} />
-              </Section>
-            )}
-
-            {!hasMoney && (
-              <Text size="sm" c="dimmed" ta="center">
-                <IconSparkles size={14} style={{ verticalAlign: -2 }} /> Không ai nợ ai — sạch sẽ!
-              </Text>
-            )}
-          </Stack>
-          );
-        }}
-      </QueryState>
-    </Stack>
+          {!drawOnly && (
+            <aside className={classes.aside}>
+              {draw.data && <DrawTurnStrip state={draw.data} meId={me.id} tall />}
+              <RecentActivity meId={me.id} />
+            </aside>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

@@ -2,9 +2,9 @@
   min-height: 100dvh;
 }
 
-/* Chừa chỗ cho thanh tab dưới + vùng home bar của iPhone */
+/* Chừa chỗ cho thanh tab dưới nổi + vùng home bar của iPhone */
 .main {
-  padding-bottom: calc(var(--bottom-nav-height) + var(--safe-bottom) + 24px);
+  padding-bottom: calc(var(--bottom-nav-height) + var(--bottom-nav-gap) + var(--safe-bottom) + 28px);
 }
 
 /* Trang sửa hoá đơn: chừa chỗ cho thanh nút "Lưu nháp / Chốt & gửi" */
@@ -12,8 +12,10 @@
   padding-bottom: calc(96px + var(--safe-bottom));
 }
 
+/* Máy tính: nội dung nằm bên phải menu trái */
 @media (min-width: $mantine-breakpoint-sm) {
   .main {
+    margin-left: var(--side-width);
     padding-bottom: 48px;
   }
 

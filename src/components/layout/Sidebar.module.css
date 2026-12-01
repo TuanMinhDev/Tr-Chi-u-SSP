@@ -1,0 +1,143 @@
+/* Menu trái máy tính: cố định cả chiều cao, nội dung dài quá thì tự cuộn */
+.side {
+  display: none;
+}
+
+@media (min-width: $mantine-breakpoint-sm) {
+  .side {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 110;
+    width: var(--side-width);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 22px 16px 16px;
+    overflow-y: auto;
+    background: var(--app-surface);
+    border-right: 1px solid var(--app-border);
+  }
+}
+
+.logo {
+  display: flex;
+  padding: 0 4px;
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #6b5546;
+  text-decoration: none;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.item:hover {
+  background: #faf6f1;
+}
+
+.item[data-active] {
+  background: var(--mantine-color-brand-0);
+  color: var(--mantine-color-brand-7);
+  font-weight: 700;
+}
+
+.label {
+  padding: 0 4px 4px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #a08c7c;
+}
+
+.rooms {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.room {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: var(--app-bg);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--app-text);
+  text-decoration: none;
+}
+
+.room:hover {
+  background: var(--mantine-color-brand-0);
+}
+
+.room svg {
+  flex: none;
+  color: var(--mantine-color-brand-7);
+}
+
+.roomName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  color: var(--mantine-color-brand-7);
+  border: 1.5px dashed var(--mantine-color-brand-2);
+  background: var(--mantine-color-brand-0);
+}
+
+.more {
+  padding: 2px 9px;
+  font-size: 12px;
+  color: var(--mantine-color-brand-7);
+  text-decoration: none;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--app-border);
+  color: inherit;
+  text-decoration: none;
+}
+
+.whoText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.whoText b {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.whoText small {
+  font-size: 12px;
+  color: var(--app-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

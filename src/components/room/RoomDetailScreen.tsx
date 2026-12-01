@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useGetMe } from "@/client/auth/auth.api";
 import { useGetBills } from "@/client/bills/bills.api";
 import { useGetRoom } from "@/client/rooms/rooms.api";
-import { BillCard } from "@/components/bill/BillCard";
+import { BillRow } from "@/components/bill/BillRow";
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { CardSkeleton, QueryState } from "@/components/QueryState";
@@ -77,11 +77,11 @@ export function RoomDetailScreen({ id }: { id: number }) {
                     list.length === 0 ? (
                       <EmptyState icon={<IconReceipt size={28} />} title="Chưa có hoá đơn" description="Hoá đơn của phòng sẽ hiện ở đây." />
                     ) : (
-                      <Stack gap="sm" className="tc-stagger">
+                      <div className="tc-list tc-stagger">
                         {list.map((bill) => (
-                          <BillCard key={bill.id} bill={bill} showRoom={false} />
+                          <BillRow key={bill.id} bill={bill} />
                         ))}
-                      </Stack>
+                      </div>
                     )
                   }
                 </QueryState>

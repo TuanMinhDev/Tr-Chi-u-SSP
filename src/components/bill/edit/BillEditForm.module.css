@@ -1,7 +1,7 @@
 /* Thanh nút cố định dưới cùng — luôn trong tầm ngón cái */
 .actionBar {
   position: fixed;
-  left: 0;
+  left: var(--side-width);
   right: 0;
   bottom: 0;
   z-index: 100;

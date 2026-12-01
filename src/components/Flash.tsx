@@ -26,10 +26,10 @@ export function useFlashOnChange<T extends HTMLElement>(value: unknown, kind: ke
 }
 
 /** Bọc một dòng trong danh sách (dùng được trong .map) để nháy khi `value` đổi */
-export function Flash({ value, children, style }: { value: unknown; children: ReactNode; style?: CSSProperties }) {
+export function Flash({ value, children, style, className }: { value: unknown; children: ReactNode; style?: CSSProperties; className?: string }) {
   const ref = useFlashOnChange<HTMLDivElement>(value);
   return (
-    <div ref={ref} style={{ borderRadius: 10, ...style }}>
+    <div ref={ref} className={className} style={{ borderRadius: 10, ...style }}>
       {children}
     </div>
   );

@@ -7,7 +7,7 @@ import classes from "./BottomNav.module.css";
 import { mobileNav, type NavItem } from "./navItems";
 import { useNavRooms } from "./useNavRooms";
 
-/** Thanh tab dưới cho điện thoại — đổi theo phòng mình ở; có phòng chia tiền thì nút chụp hoá đơn nổi ở giữa */
+/** Thanh tab dưới nổi cho điện thoại — đổi theo phòng mình ở; có phòng chia tiền thì nút chụp hoá đơn nhô lên ở giữa */
 export function BottomNav() {
   const pathname = usePathname();
   const { items, camera } = mobileNav(useNavRooms());
@@ -18,7 +18,7 @@ export function BottomNav() {
     const Icon = item.icon;
     return (
       <Link key={item.href} href={item.href} className={classes.item} data-active={active || undefined}>
-        <Icon size={24} stroke={active ? 2.2 : 1.6} />
+        <Icon size={23} stroke={active ? 2.1 : 1.7} />
         <span>{item.label}</span>
       </Link>
     );

@@ -34,19 +34,33 @@ interface Props {
   onCreated?: (id: number) => void;
   /** Thành viên tự tạo phòng (có thể phải trả phí mở phòng); không có = admin */
   member?: boolean;
+  /** Loại phòng chọn sẵn (vd bấm ô "Bốc thăm" ở Trang chủ) */
+  initialKind?: RoomKind;
 }
 
 /** Tạo phòng (admin, hoặc thành viên tự tạo) hoặc admin sửa phòng: loại + tên + mã phòng tự nhập (không trùng) */
-export function RoomFormSheet({ opened, onClose, room, onCreated, member = false }: Props) {
+export function RoomFormSheet({ opened, onClose, room, onCreated, member = false, initialKind = "BILL" }: Props) {
   return (
     <ResponsiveSheet opened={opened} onClose={onClose} title={room ? "Sửa phòng" : "Tạo phòng mới"}>
-      <RoomForm key={opened ? (room?.id ?? "new") : "closed"} room={room} onDone={onClose} onCreated={onCreated} member={member} />
+      <RoomForm key={opened ? (room?.id ?? `new-${initialKind}`) : "closed"} room={room} onDone={onClose} onCreated={onCreated} member={member} initialKind={initialKind} />
     </ResponsiveSheet>
   );
 }
 
-function RoomForm({ room, onDone, onCreated, member }: { room: Room | null; onDone: () => void; onCreated?: (id: number) => void; member: boolean }) {
-  const [kind, setKind] = useState<RoomKind>("BILL");
+function RoomForm({
+  room,
+  onDone,
+  onCreated,
+  member,
+  initialKind,
+}: {
+  room: Room | null;
+  onDone: () => void;
+  onCreated?: (id: number) => void;
+  member: boolean;
+  initialKind: RoomKind;
+}) {
+  const [kind, setKind] = useState<RoomKind>(initialKind);
   const quote = useRoomFeeQuote(member && !room);
   const fee = quote.data?.amount ?? 0;
   const methods = useForm<Values, unknown, z.output<typeof schema>>({

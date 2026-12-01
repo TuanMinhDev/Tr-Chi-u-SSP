@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, Button, Card, Group, Stack, Text } from "@mantine/core";
+import { Alert, Button, Text } from "@mantine/core";
 import { IconCircleCheck, IconClockHour4, IconMoodConfused, IconReceiptRefund, IconSend } from "@tabler/icons-react";
 import { useState } from "react";
 import type { IBillDetail } from "@/client/bills/bills.type";
@@ -10,6 +10,7 @@ import { useFlashOnChange } from "@/components/Flash";
 import { formatDateTime } from "@/lib/date";
 import { formatVnd } from "@/lib/money";
 import { ClaimSheet } from "./ClaimSheet";
+import classes from "./Pay.module.css";
 import { VietQrCard } from "./VietQrCard";
 
 type MyShare = NonNullable<IBillDetail["myShare"]>;
@@ -23,7 +24,7 @@ export function MyShareCard({ share, payer }: { share: MyShare; payer: IBillDeta
   const canPay = (share.status === "PENDING" || share.status === "DISPUTED") && share.outstanding > 0;
   const lastClaim = [...share.events].reverse().find((e) => e.type === "CLAIM" || e.type === "CLAIM_NO_PROOF" || e.type === "CLAIM_CASH");
   const claimedCash = share.status === "CLAIMED" && lastClaim?.type === "CLAIM_CASH";
-  const flashRef = useFlashOnChange<HTMLDivElement>(share.status, "ring");
+  const flashRef = useFlashOnChange<HTMLElement>(share.status, "ring");
 
   // Vừa được xác nhận trong lúc đang mở trang (máy người nhận bấm "Đã nhận") → bắn pháo giấy
   const [seenStatus, setSeenStatus] = useState(share.status);
@@ -34,16 +35,13 @@ export function MyShareCard({ share, payer }: { share: MyShare; payer: IBillDeta
   }
 
   return (
-    <Card ref={flashRef} style={{ borderColor: canPay ? "var(--mantine-color-brand-3)" : undefined }}>
+    <section ref={flashRef} className={classes.payCard} data-quiet={canPay ? undefined : true} aria-label="Phần của bạn">
       {party > 0 && <Confetti key={party} active />}
-      <Stack gap="md">
         <div>
-          <Text size="sm" c="dimmed">
-            {canPay ? `Bạn cần chuyển cho ${payer.displayName}` : `Phần của bạn`}
-          </Text>
-          <Text fw={800} size="32px" lh={1.2} className="tabular-nums" c={share.status === "CONFIRMED" ? "teal.8" : "brand.8"}>
+          <span className={classes.payLabel}>{canPay ? `Phần của bạn · chuyển cho ${payer.displayName}` : "Phần của bạn"}</span>
+          <span className={classes.payAmount} style={share.status === "CONFIRMED" ? { color: "var(--app-teal)" } : undefined}>
             {formatVnd(canPay ? share.outstanding : share.amount)}
-          </Text>
+          </span>
           {share.paidAmount > 0 && share.outstanding !== 0 && (
             <Text size="sm" c="dimmed">
               Phải trả {formatVnd(share.amount)} · đã trả {formatVnd(share.paidAmount)}
@@ -66,19 +64,17 @@ export function MyShareCard({ share, payer }: { share: MyShare; payer: IBillDeta
                 {payer.displayName} chưa khai báo tài khoản ngân hàng — hỏi trực tiếp nhé.
               </Alert>
             )}
-            <Stack gap="xs">
+            <div className={classes.payActions}>
               <Button size="md" leftSection={<IconSend size={18} />} onClick={() => setClaimMode("proof")}>
                 Tôi đã chuyển khoản
               </Button>
-              <Group grow gap="xs">
-                <Button size="md" variant="default" onClick={() => setClaimMode("noProof")}>
-                  Quên chụp bill
-                </Button>
-                <Button size="md" variant="default" onClick={() => setClaimMode("cash")}>
-                  Trả tiền mặt
-                </Button>
-              </Group>
-            </Stack>
+              <Button size="md" variant="default" onClick={() => setClaimMode("noProof")}>
+                Quên chụp bill
+              </Button>
+              <Button size="md" variant="default" onClick={() => setClaimMode("cash")}>
+                Tiền mặt
+              </Button>
+            </div>
           </>
         )}
 
@@ -105,7 +101,6 @@ export function MyShareCard({ share, payer }: { share: MyShare; payer: IBillDeta
             {payer.displayName} đã nhận đủ tiền của bạn.
           </Alert>
         )}
-      </Stack>
 
       <ClaimSheet
         opened={claimMode !== null}
@@ -115,6 +110,6 @@ export function MyShareCard({ share, payer }: { share: MyShare; payer: IBillDeta
         payerName={payer.displayName}
         method={claimMode ?? "proof"}
       />
-    </Card>
+    </section>
   );
 }

@@ -30,9 +30,7 @@ function MiniCard({ pick }: { pick: IDrawPick }) {
 
 /** Trang Lịch sử bốc: ai bốc được lá nào — theo người hoặc theo lượt. Ai trong phòng cũng xem được, cập nhật trực tiếp */
 export function DrawHistoryScreen({ roomId }: { roomId: number }) {
-  const meId = useGetMe().data?.id ?? 0;
   const [gameId, setGameId] = useState<number | undefined>(undefined);
-  const [view, setView] = useState<"person" | "turn">("person");
   const history = useGetDrawHistory(roomId, gameId);
   const h = history.data;
 
@@ -44,6 +42,31 @@ export function DrawHistoryScreen({ roomId }: { roomId: number }) {
         backHref={`/draw?room=${roomId}`}
         actions={<LiveDot offline={history.isError} />}
       />
+      <DrawHistoryBody roomId={roomId} gameId={gameId} onGame={setGameId} />
+    </Stack>
+  );
+}
+
+/**
+ * Thân lịch sử bốc (Theo người / Theo lượt) — dùng ở trang Lịch sử bốc và cột phải màn Bốc bài trên máy tính.
+ * `compact`: cột hẹp bên phải — không có ô chọn ván cũ (xem ở trang Lịch sử).
+ */
+export function DrawHistoryBody({
+  roomId,
+  gameId,
+  onGame,
+  compact = false,
+}: {
+  roomId: number;
+  gameId?: number;
+  onGame?: (id: number) => void;
+  compact?: boolean;
+}) {
+  const meId = useGetMe().data?.id ?? 0;
+  const [view, setView] = useState<"person" | "turn">("person");
+  const history = useGetDrawHistory(roomId, gameId);
+
+  return (
       <QueryState query={history} loader={<Skeleton height={360} radius="lg" />}>
         {(data) =>
           !data.game ? (
@@ -60,13 +83,13 @@ export function DrawHistoryScreen({ roomId }: { roomId: number }) {
                   value={view}
                   onChange={(v) => setView(v as "person" | "turn")}
                 />
-                {data.games.length > 1 && (
+                {!compact && onGame && data.games.length > 1 && (
                   <Select
                     w={150}
                     aria-label="Chọn ván"
                     allowDeselect={false}
                     value={String(data.game.id)}
-                    onChange={(v) => v && setGameId(Number(v))}
+                    onChange={(v) => v && onGame(Number(v))}
                     data={data.games.map((g, i) => ({
                       value: String(g.id),
                       label: `${i === 0 ? "Ván mới nhất" : `Ván ${formatDateTime(g.startedAt)}`}`,
@@ -124,6 +147,5 @@ export function DrawHistoryScreen({ roomId }: { roomId: number }) {
           )
         }
       </QueryState>
-    </Stack>
   );
 }

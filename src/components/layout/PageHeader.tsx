@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionIcon, Box, Group, Text, Title } from "@mantine/core";
+import { Group, Text, Title } from "@mantine/core";
 import { IconChevronLeft } from "@tabler/icons-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -15,22 +15,22 @@ interface Props {
   /** Thứ hiện bên trái tiêu đề (vd avatar ở trang chủ) */
   leading?: ReactNode;
   actions?: ReactNode;
-  /** Chuông thông báo (chỉ điện thoại — máy tính đã có ở menu trên). Mặc định có ở trang gốc của tab, tức trang không có nút quay lại */
+  /** Chuông thông báo. Mặc định có ở trang gốc của tab, tức trang không có nút quay lại */
   bell?: boolean;
 }
 
-/** Tiêu đề trang: trên điện thoại dính trên cùng (nền mờ), trên máy tính nằm trong nội dung */
+/** Tiêu đề trang: trên điện thoại dính trên cùng (nền kem mờ), trên máy tính nằm trong nội dung */
 export function PageHeader({ title, subtitle, backHref, leading, actions, bell = !backHref }: Props) {
   return (
-    <header className={classes.header}>
-      <Group gap="xs" wrap="nowrap" justify="space-between">
-        <Group gap={leading ? 12 : 4} wrap="nowrap" style={{ minWidth: 0 }}>
-          {leading}
+    <header className={classes.header} data-sub={backHref ? true : undefined}>
+      <Group gap="sm" wrap="nowrap" justify="space-between">
+        <Group gap={10} wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
           {backHref && (
-            <ActionIcon component={Link} href={backHref} variant="subtle" color="dark" size="lg" radius="xl" aria-label="Quay lại" ml={-8}>
-              <IconChevronLeft size={24} />
-            </ActionIcon>
+            <Link href={backHref} className={classes.iconBtn} aria-label="Quay lại">
+              <IconChevronLeft size={22} />
+            </Link>
           )}
+          {leading}
           <div style={{ minWidth: 0 }}>
             <Title order={1} className={classes.title} lineClamp={1}>
               {title}
@@ -45,11 +45,7 @@ export function PageHeader({ title, subtitle, backHref, leading, actions, bell =
         {(actions || bell) && (
           <Group gap={8} wrap="nowrap">
             {actions}
-            {bell && (
-              <Box hiddenFrom="sm">
-                <NotificationBell />
-              </Box>
-            )}
+            {bell && <NotificationBell />}
           </Group>
         )}
       </Group>

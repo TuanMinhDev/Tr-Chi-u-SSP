@@ -6,6 +6,7 @@ import { usePickCard, useShuffleDeck } from "@/client/draw/draw.api";
 import type { IDrawGame, IDrawState } from "@/client/draw/draw.type";
 import { cardAuthor, DrawDeck, type Reveal } from "./DrawDeck";
 import { DrawRing } from "./DrawRing";
+import { myQueue } from "./queue";
 
 interface Props {
   state: IDrawState;
@@ -13,17 +14,6 @@ interface Props {
   meId: number;
   revealing: boolean;
   waitLeft: number;
-}
-
-/** "còn 2 lượt nữa tới bạn" / "bạn bốc sau Lan" / "" (không có trong ván) */
-function myQueue(game: IDrawGame, meId: number): string {
-  const n = game.order.length;
-  const me = game.order.findIndex((p) => p.id === meId);
-  const turn = game.order.findIndex((p) => p.id === game.turnUserId);
-  if (me < 0 || turn < 0) return "bạn đang xem";
-  const k = (me - turn + n) % n;
-  if (k === 1) return `bạn bốc sau ${game.order[turn].displayName}`;
-  return `còn ${k} lượt nữa tới bạn`;
 }
 
 /** Bàn đang chơi: xấp bài to (chạm để bốc khi tới lượt), nút Xáo bài, lá vừa bốc lật ra cho cả bàn */

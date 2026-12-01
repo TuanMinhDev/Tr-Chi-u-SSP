@@ -5,7 +5,6 @@ import {
   Badge,
   Button,
   Card,
-  Divider,
   Group,
   Menu,
   Stack,
@@ -21,7 +20,7 @@ import {
   IconUsersPlus,
 } from "@tabler/icons-react";
 import Link from "next/link";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { showSuccess } from "@/client/api";
 import { useKickMember, useSetRoomOwner } from "@/client/rooms/rooms.api";
 import type { IRoom } from "@/client/rooms/rooms.type";
@@ -36,6 +35,7 @@ import { GroupShortcuts } from "./GroupShortcuts";
 import { RoomCodeCard } from "./RoomCodeCard";
 import { RoomFeeCard } from "./RoomFeeCard";
 import { RoomMembersSheet } from "./RoomMembersSheet";
+import classes from "./Room.module.css";
 import { roomSeats } from "./roomSeats";
 import { TeaTableScene } from "./TeaTableScene";
 
@@ -74,7 +74,7 @@ export function RoomView({
   };
 
   return (
-    <Stack gap="md">
+    <div className={classes.layout}>
       <Card p={0} style={{ overflow: "hidden" }}>
         <Group
           justify="space-between"
@@ -83,27 +83,18 @@ export function RoomView({
           pb="xs"
           wrap="nowrap"
         >
-          {/* Tên phòng một dòng riêng, nhãn xuống dòng dưới: điện thoại hẹp không bị cắt "Trà chiều…" */}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <Text fw={700} size="lg" lineClamp={2}>
+            <Text fw={800} fz={18} lh={1.25} lineClamp={2}>
               {room.name}
             </Text>
-            <Group gap={6} mt={4}>
-              <Badge variant="light" color={room.kind === "DRAW" ? "orange" : "brand"}>
-                {ROOM_KIND_LABEL[room.kind]}
-              </Badge>
-              <Badge variant="light" color="gray">
-                {room.members.length} người
-              </Badge>
-            </Group>
             {room.description && (
               <Text size="sm" c="dimmed" lineClamp={1} mt={4}>
                 {room.description}
               </Text>
             )}
             {owner ? (
-              <Text size="xs" c="dimmed" mt={4}>
-                Chủ phòng: <b>{owner.id === meId ? "Bạn" : owner.displayName}</b>
+              <Text size="sm" c="dimmed" mt={2}>
+                Chủ phòng: {owner.id === meId ? "Bạn" : owner.displayName}
               </Text>
             ) : (
               isAdmin &&
@@ -114,7 +105,12 @@ export function RoomView({
               )
             )}
           </div>
-          {isAdmin && <RoomAdminMenu room={room} />}
+          <Group gap={4} wrap="nowrap">
+            <Badge variant="light" color={room.kind === "DRAW" ? "orange" : "brand"}>
+              {ROOM_KIND_LABEL[room.kind]}
+            </Badge>
+            {isAdmin && <RoomAdminMenu room={room} />}
+          </Group>
         </Group>
         {room.members.length === 0 ? (
           <Stack gap={4} align="center" ta="center" px="md" pb="md">
@@ -196,98 +192,98 @@ export function RoomView({
         )}
       </Card>
 
-      {!room.approved && <RoomFeeCard roomId={room.id} isOwner={room.isOwner} kind={room.kind} />}
+      {/* Máy tính rộng: cột phải (điện thoại: nối tiếp bên dưới) */}
+      <Stack gap="md">
+        {!room.approved && <RoomFeeCard roomId={room.id} isOwner={room.isOwner} kind={room.kind} />}
 
-      <GroupShortcuts draw={room.kind === "DRAW" ? { roomId: room.id } : undefined} />
+        <GroupShortcuts draw={room.kind === "DRAW" ? { roomId: room.id } : undefined} />
 
-      <RoomCodeCard code={room.joinCode} roomName={room.name} />
+        <RoomCodeCard code={room.joinCode} roomName={room.name} />
 
-      {ordered.length > 0 && (
-        <Section title="Ai ở trong phòng">
-          <Card py={4}>
-            {ordered.map((m, i) => (
-              <Fragment key={m.id}>
-                {i > 0 && <Divider color="var(--app-border)" />}
-                <Group gap="sm" py={10} wrap="nowrap">
-                  <AvatarFace look={m.avatar} size={40} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <Group gap={6}>
-                      <Text fw={600}>{m.displayName}</Text>
-                      {m.id === meId && (
-                        <Badge size="xs" color="gray">
-                          Bạn
-                        </Badge>
-                      )}
-                      {m.isAdmin && <Badge size="xs">Admin</Badge>}
-                      {m.isOwner && (
-                        <Badge size="xs" color="orange" leftSection={<IconCrown size={10} />}>
-                          Chủ phòng
-                        </Badge>
-                      )}
-                    </Group>
-                    <Text size="xs" c="dimmed" lineClamp={1}>
-                      {m.fullName}
-                    </Text>
+        {ordered.length > 0 && (
+          <Section title="Ai ở trong phòng" action={`${room.members.length} người`}>
+            <div className="tc-list">
+              {ordered.map((m) => (
+                  <div key={m.id} className="tc-row">
+                    <AvatarFace look={m.avatar} size={38} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <Group gap={6}>
+                        <Text fw={600}>{m.displayName}</Text>
+                        {m.id === meId && (
+                          <Badge size="xs" color="gray">
+                            Bạn
+                          </Badge>
+                        )}
+                        {m.isAdmin && <Badge size="xs">Admin</Badge>}
+                        {m.isOwner && (
+                          <Badge size="xs" color="orange" leftSection={<IconCrown size={10} />}>
+                            Chủ phòng
+                          </Badge>
+                        )}
+                      </Group>
+                      <Text size="xs" c="dimmed" lineClamp={1}>
+                        {m.fullName}
+                      </Text>
+                    </div>
+                    {m.hasBank ? (
+                      <BankLogo bin={m.bankBin} size={22} />
+                    ) : (
+                      <Badge color="orange" variant="light" size="sm">
+                        Chưa có TK NH
+                      </Badge>
+                    )}
+                    {(canKick(m) || canAppoint(m)) && (
+                      <Menu position="bottom-end" shadow="md" radius="md">
+                        <Menu.Target>
+                          <ActionIcon variant="subtle" color="gray" radius="xl" size="lg" aria-label={`Thao tác với ${m.displayName}`}>
+                            <IconDots size={18} />
+                          </ActionIcon>
+                        </Menu.Target>
+                        <Menu.Dropdown>
+                          {canAppoint(m) && (
+                            <Menu.Item leftSection={<IconCrown size={16} />} onClick={() => confirmAppoint(m)}>
+                              Phong làm chủ phòng
+                            </Menu.Item>
+                          )}
+                          {canKick(m) && (
+                            <Menu.Item color="red" leftSection={<IconUserMinus size={16} />} onClick={() => confirmKick(m)}>
+                              Mời ra khỏi phòng
+                            </Menu.Item>
+                          )}
+                        </Menu.Dropdown>
+                      </Menu>
+                    )}
                   </div>
-                  {m.hasBank ? (
-                    <BankLogo bin={m.bankBin} size={24} />
-                  ) : (
-                    <Badge color="orange" variant="light" size="sm">
-                      Chưa có TK NH
-                    </Badge>
-                  )}
-                  {(canKick(m) || canAppoint(m)) && (
-                    <Menu position="bottom-end" shadow="md" radius="md">
-                      <Menu.Target>
-                        <ActionIcon variant="subtle" color="gray" radius="xl" size="lg" aria-label={`Thao tác với ${m.displayName}`}>
-                          <IconDots size={18} />
-                        </ActionIcon>
-                      </Menu.Target>
-                      <Menu.Dropdown>
-                        {canAppoint(m) && (
-                          <Menu.Item leftSection={<IconCrown size={16} />} onClick={() => confirmAppoint(m)}>
-                            Phong làm chủ phòng
-                          </Menu.Item>
-                        )}
-                        {canKick(m) && (
-                          <Menu.Item color="red" leftSection={<IconUserMinus size={16} />} onClick={() => confirmKick(m)}>
-                            Mời ra khỏi phòng
-                          </Menu.Item>
-                        )}
-                      </Menu.Dropdown>
-                    </Menu>
-                  )}
-                </Group>
-              </Fragment>
-            ))}
-          </Card>
-        </Section>
-      )}
+              ))}
+            </div>
+          </Section>
+        )}
 
-      {isAdmin && (
-        <Button
-          variant="light"
-          leftSection={<IconUsersPlus size={18} />}
-          onClick={membersSheet.open}
-        >
-          Thêm người vào phòng
-        </Button>
-      )}
-      {isAdmin && room.kind === "BILL" && (
-        <Button component={Link} href={`/rooms/${room.id}`} variant="subtle" color="gray" leftSection={<IconReceipt size={18} />}>
-          Sửa phòng & xem hoá đơn của phòng
-        </Button>
-      )}
+        {isAdmin && (
+          <Button
+            variant="light"
+            leftSection={<IconUsersPlus size={18} />}
+            onClick={membersSheet.open}
+          >
+            Thêm người vào phòng
+          </Button>
+        )}
+        {isAdmin && room.kind === "BILL" && (
+          <Button component={Link} href={`/rooms/${room.id}`} variant="subtle" color="gray" leftSection={<IconReceipt size={18} />}>
+            Sửa phòng & xem hoá đơn của phòng
+          </Button>
+        )}
 
-      {isAdmin && (
-        <RoomMembersSheet
-          opened={membersOpened}
-          onClose={membersSheet.close}
-          roomId={room.id}
-          kind={room.kind}
-          memberIds={room.members.filter((m) => !m.isAdmin).map((m) => m.id)}
-        />
-      )}
-    </Stack>
+        {isAdmin && (
+          <RoomMembersSheet
+            opened={membersOpened}
+            onClose={membersSheet.close}
+            roomId={room.id}
+            kind={room.kind}
+            memberIds={room.members.filter((m) => !m.isAdmin).map((m) => m.id)}
+          />
+        )}
+      </Stack>
+    </div>
   );
 }

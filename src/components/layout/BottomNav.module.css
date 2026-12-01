@@ -1,18 +1,20 @@
+/* Thanh tab dưới nổi: thẻ trắng bo tròn cách mép 12px, nút chụp tròn nhô lên ở giữa */
 .nav {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--bottom-nav-gap) + var(--safe-bottom));
   z-index: 100;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  align-items: stretch;
-  height: calc(var(--bottom-nav-height) + var(--safe-bottom));
-  padding-bottom: var(--safe-bottom);
-  background: rgba(255, 255, 255, 0.92);
+  align-items: center;
+  height: var(--bottom-nav-height);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: saturate(180%) blur(16px);
   -webkit-backdrop-filter: saturate(180%) blur(16px);
-  border-top: 1px solid var(--app-border);
+  border: 1px solid var(--app-border);
+  border-radius: 22px;
+  box-shadow: 0 10px 24px -8px rgba(60, 30, 10, 0.25);
 }
 
 .item {
@@ -21,16 +23,17 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
+  height: 100%;
   font-size: 11px;
-  font-weight: 500;
-  color: var(--mantine-color-gray-6);
+  font-weight: 600;
+  color: #a08c7c;
   text-decoration: none;
   transition: color 120ms ease;
 }
 
 .item[data-active] {
   color: var(--mantine-color-brand-7);
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .item[data-active] svg {
@@ -45,14 +48,14 @@
 .fab {
   width: 58px;
   height: 58px;
-  margin-top: -20px;
+  margin-top: -30px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   color: #fff;
-  background: linear-gradient(145deg, var(--mantine-color-brand-5), var(--mantine-color-brand-8));
+  background: linear-gradient(160deg, #d0702e, #8a3f12);
   border: 4px solid var(--app-bg);
-  box-shadow: 0 8px 18px rgba(150, 72, 21, 0.35);
+  box-shadow: 0 10px 20px -6px rgba(176, 86, 27, 0.7);
   transition: transform 120ms ease;
   animation: tc-pulse-ring 2.4s ease-out 0.8s 3;
 }

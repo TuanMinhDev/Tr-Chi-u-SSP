@@ -2,9 +2,25 @@
   --app-bg: #faf6f1;
   --app-surface: #ffffff;
   --app-border: #efe5dc;
+  /* Đường kẻ giữa các dòng trong một thẻ */
+  --app-line: #f3ebe3;
+  --app-text: #2b1d14;
+  --app-muted: #8a7565;
+  --app-red: #d63c2f;
+  --app-teal: #0f766e;
+  /* Thanh tab dưới nổi (điện thoại): cao 64px, cách đáy 10px */
   --bottom-nav-height: 64px;
+  --bottom-nav-gap: 10px;
+  /* Menu trái (máy tính) — thanh cố định dưới trang (vd sửa hoá đơn) chừa chỗ cho nó */
+  --side-width: 0px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (min-width: 48em) {
+  :root {
+    --side-width: 248px;
+  }
 }
 
 html,
@@ -139,3 +155,114 @@ body {
   .tc-steam path { animation: tc-steam 2.8s ease-in-out infinite; }
 }
 .tc-seat:focus-visible .tc-tag { stroke: var(--mantine-color-brand-5); stroke-width: 2.5; }
+
+/* ---------- Giao diện mới (01/12/2026): thẻ danh sách dùng chung ---------- */
+/* Một thẻ trắng chứa nhiều dòng, dòng cách nhau bằng đường kẻ mảnh */
+.tc-list {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-lg);
+  padding: 2px 14px;
+}
+
+.tc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.tc-row + .tc-row {
+  border-top: 1px solid var(--app-line);
+}
+
+/* Phần chữ giữa dòng: tiêu đề đậm + dòng phụ nhỏ, tự cắt "…" */
+.tc-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tc-row-text > b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14.5px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tc-row-text > small {
+  font-size: 12.5px;
+  color: var(--app-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Cột phải của dòng: số tiền + nút */
+.tc-row-end {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.tc-money {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Bộ lọc dạng viên thuốc: đang chọn thì nền nâu đậm */
+.tc-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 calc(-1 * var(--mantine-spacing-md));
+  padding: 2px var(--mantine-spacing-md);
+}
+
+.tc-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.tc-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b5546;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tc-chip[aria-pressed="true"] {
+  background: var(--app-text);
+  border-color: var(--app-text);
+  color: #fff;
+}
+
+@media (min-width: 48em) {
+  .tc-chips {
+    margin: 0;
+    padding: 2px 0;
+  }
+}
+

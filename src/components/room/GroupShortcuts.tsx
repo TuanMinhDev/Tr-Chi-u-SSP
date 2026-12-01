@@ -1,43 +1,36 @@
 "use client";
 
-import { Card, SimpleGrid, Text, ThemeIcon } from "@mantine/core";
 import { IconCalendarMonth, IconCards, IconChartBar, IconHistory, IconPencil, IconRotateClockwise2, type Icon } from "@tabler/icons-react";
 import Link from "next/link";
+import home from "@/components/home/Home.module.css";
 
-type Shortcut = { href: string; label: string; hint: string; icon: Icon };
+type Shortcut = { href: string; label: string; icon: Icon };
 
 const BILL_SHORTCUTS: Shortcut[] = [
-  { href: "/wheel", label: "Vòng quay", hint: "Uống gì đây", icon: IconRotateClockwise2 },
-  { href: "/calendar", label: "Lịch uống", hint: "Theo ngày", icon: IconCalendarMonth },
-  { href: "/stats", label: "Thống kê", hint: "Tiêu tiền", icon: IconChartBar },
+  { href: "/wheel", label: "Vòng quay", icon: IconRotateClockwise2 },
+  { href: "/calendar", label: "Lịch uống", icon: IconCalendarMonth },
+  { href: "/stats", label: "Thống kê", icon: IconChartBar },
 ];
 
 function drawShortcuts(roomId: number): Shortcut[] {
   return [
-    { href: `/draw?room=${roomId}`, label: "Bốc bài", hint: "Vào bàn bốc", icon: IconCards },
-    { href: `/draw/history?room=${roomId}`, label: "Lịch sử", hint: "Ai bốc lá gì", icon: IconHistory },
-    { href: `/draw/deck?room=${roomId}`, label: "Bộ bài", hint: "Thêm lá bài", icon: IconPencil },
+    { href: `/draw?room=${roomId}`, label: "Bốc bài", icon: IconCards },
+    { href: `/draw/history?room=${roomId}`, label: "Lịch sử", icon: IconHistory },
+    { href: `/draw/deck?room=${roomId}`, label: "Bộ bài", icon: IconPencil },
   ];
 }
 
-/** Ba ô lớn trong tab Nhóm — phòng chia tiền: Vòng quay · Lịch uống · Thống kê; phòng bốc thăm: Bốc bài · Lịch sử · Bộ bài */
+/** Ba ô trong tab Nhóm — phòng chia tiền: Vòng quay · Lịch uống · Thống kê; phòng bốc thăm: Bốc bài · Lịch sử · Bộ bài */
 export function GroupShortcuts({ draw }: { draw?: { roomId: number } }) {
   const list = draw ? drawShortcuts(draw.roomId) : BILL_SHORTCUTS;
   return (
-    <SimpleGrid cols={3} spacing="sm">
-      {list.map(({ href, label, hint, icon: Icon }) => (
-        <Card key={href} component={Link} href={href} className="tc-press" padding="sm" style={{ textDecoration: "none" }}>
-          <ThemeIcon variant="light" size={40} radius="md" mb={8}>
-            <Icon size={22} />
-          </ThemeIcon>
-          <Text fw={700} size="sm" lineClamp={1}>
-            {label}
-          </Text>
-          <Text size="xs" c="dimmed" lineClamp={1}>
-            {hint}
-          </Text>
-        </Card>
+    <nav className={`${home.tiles} ${home.tilesAlways}`} data-count={3} aria-label="Lối tắt của phòng">
+      {list.map(({ href, label, icon: TileIcon }) => (
+        <Link key={href} href={href} className={`${home.tile} tc-press`}>
+          <TileIcon size={22} />
+          <span>{label}</span>
+        </Link>
       ))}
-    </SimpleGrid>
+    </nav>
   );
 }

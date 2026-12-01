@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionIcon, Alert, Button, Card, Group, Stack, Text } from "@mantine/core";
+import { ActionIcon, Alert, Button, Card, Stack, Text } from "@mantine/core";
 import { IconPencil, IconPencilExclamation, IconTrash } from "@tabler/icons-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,15 +14,20 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { CardSkeleton, QueryState } from "@/components/QueryState";
 import { formatDate } from "@/lib/date";
 import { formatVnd } from "@/lib/money";
+import { UserAvatar } from "@/components/avatar/UserAvatar";
 import { BillImages } from "../BillImages";
 import { BillStatusBadge } from "../StatusBadge";
+import detail from "./BillDetail.module.css";
 import { ItemsBreakdown } from "./ItemsBreakdown";
 import { MyShareCard } from "./MyShareCard";
 import { ShareButton } from "./ShareButton";
 import { ShareList } from "./ShareList";
 
-/** `celebrate`: vừa chốt & gửi xong (?sent=1) → bắn pháo giấy */
-export function BillDetailScreen({ id, celebrate = false }: { id: number; celebrate?: boolean }) {
+/**
+ * `celebrate`: vừa chốt & gửi xong (?sent=1) → bắn pháo giấy.
+ * `embedded`: nằm ở cột phải tab Hoá đơn (máy tính) — không có nút quay lại.
+ */
+export function BillDetailScreen({ id, celebrate = false, embedded = false }: { id: number; celebrate?: boolean; embedded?: boolean }) {
   const bill = useGetBill(id);
 
   // Bỏ ?sent=1 khỏi địa chỉ để tải lại trang không bắn pháo giấy lần nữa
@@ -32,17 +37,17 @@ export function BillDetailScreen({ id, celebrate = false }: { id: number; celebr
 
   return (
     <QueryState query={bill} loader={<CardSkeleton count={3} height={140} />}>
-      {(data) => <BillDetail bill={data} celebrate={celebrate} />}
+      {(data) => <BillDetail bill={data} celebrate={celebrate} embedded={embedded} />}
     </QueryState>
   );
 }
 
-function BillDetail({ bill, celebrate }: { bill: IBillDetail; celebrate: boolean }) {
+function BillDetail({ bill, celebrate, embedded }: { bill: IBillDetail; celebrate: boolean; embedded: boolean }) {
   const router = useRouter();
   const remove = useDeleteBill({
     onSuccess: () => {
       showSuccess("Đã xoá hoá đơn");
-      router.replace("/");
+      router.replace(embedded ? "/bills" : "/");
     },
   });
 
@@ -52,7 +57,8 @@ function BillDetail({ bill, celebrate }: { bill: IBillDetail; celebrate: boolean
       <PageHeader
         title={bill.title}
         subtitle={`${bill.room.name} · ${formatDate(bill.billDate)}`}
-        backHref={`/rooms/${bill.room.id}`}
+        backHref={embedded ? undefined : "/bills"}
+        bell={false}
         actions={
           <>
             {bill.status !== "DRAFT" && <ShareButton bill={bill} />}
@@ -98,20 +104,20 @@ function BillDetail({ bill, celebrate }: { bill: IBillDetail; celebrate: boolean
         </Card>
       )}
 
-      <Card>
-        <Group justify="space-between" align="flex-start" wrap="nowrap">
-          <Stack gap={4}>
-            <BillStatusBadge status={bill.status} />
-            <Text fw={800} size="28px" lh={1.2} className="tabular-nums" mt={4}>
-              {formatVnd(bill.total)}
-            </Text>
-            <Text size="sm" c="dimmed">
-              {bill.isPayer ? "Bạn" : bill.payer.displayName} đã trả quán · {bill.shares.length} người
-            </Text>
-          </Stack>
-          <BillImages billId={bill.id} count={Math.min(bill.imageCount, 1)} expiredCount={bill.expiredImageCount} height={96} />
-        </Group>
-      </Card>
+      <section className={detail.total} aria-label="Tổng hoá đơn">
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className={detail.totalHead}>
+            <span>Tổng hoá đơn</span>
+            <BillStatusBadge status={bill.status} size="sm" />
+          </div>
+          <span className={detail.totalValue}>{formatVnd(bill.total)}</span>
+          <span className={detail.totalWho}>
+            <UserAvatar userId={bill.payer.id} name={bill.payer.displayName} size={22} />
+            {bill.isPayer ? "Bạn" : bill.payer.displayName} trả quán · {bill.shares.length} người
+          </span>
+        </div>
+        <BillImages billId={bill.id} count={Math.min(bill.imageCount, 1)} expiredCount={bill.expiredImageCount} height={88} />
+      </section>
 
       <Stack gap="md" className="tc-stagger">
         {bill.myShare && <MyShareCard share={bill.myShare} payer={bill.payer} />}

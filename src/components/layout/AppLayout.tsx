@@ -8,12 +8,14 @@ import classes from "./AppLayout.module.css";
 import { BottomNav } from "./BottomNav";
 import { BrandMark } from "./BrandMark";
 import { LiveSync } from "./LiveSync";
-import { TopNav } from "./TopNav";
+import { Sidebar } from "./Sidebar";
 
 /** Trang sửa hoá đơn có thanh nút dưới riêng → ẩn thanh tab để tập trung */
 const FOCUS_PAGES = /^\/bills\/\d+\/edit/;
+/** Trang chia cột trên máy tính (Trang chủ 2 cột, Hoá đơn danh sách + chi tiết, Bốc bài + lịch sử, Nhóm) → khung rộng */
+const WIDE_PAGES = /^\/(bills|draw|rooms)?$/;
 
-/** Khung các trang sau đăng nhập: menu trên (máy tính) + thanh tab dưới (điện thoại) */
+/** Khung các trang sau đăng nhập: menu trái (máy tính) + thanh tab dưới nổi (điện thoại) */
 export function AppLayout({ children }: { children: ReactNode }) {
   const me = useGetMe();
   const router = useRouter();
@@ -50,9 +52,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className={classes.shell}>
       <LiveSync />
-      <TopNav me={me.data} />
+      <Sidebar me={me.data} />
       <main className={classes.main} data-focus={focus || undefined}>
-        <Container size={720} px="md">
+        <Container size={WIDE_PAGES.test(pathname) ? 1120 : 760} px="md">
           <div key={pathname} className="tc-page">
             {children}
           </div>

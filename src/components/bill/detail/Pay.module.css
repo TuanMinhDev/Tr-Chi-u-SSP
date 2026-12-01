@@ -1,0 +1,133 @@
+/* Thẻ "Phần của bạn": viền cam, bóng ấm — là việc chính của trang hoá đơn */
+.payCard {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  background: var(--app-surface);
+  border: 1.5px solid #f3c9a9;
+  border-radius: 22px;
+  box-shadow: 0 12px 24px -18px rgba(176, 86, 27, 0.7);
+}
+
+.payCard[data-quiet] {
+  border-color: var(--app-border);
+  box-shadow: none;
+}
+
+.payLabel {
+  font-size: 12.5px;
+  color: var(--app-muted);
+}
+
+.payAmount {
+  display: block;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--mantine-color-brand-7);
+}
+
+.payActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.payActions > :first-child {
+  grid-column: 1 / -1;
+}
+
+/* Khung rộng (≥ 560px, vd máy tính): ba nút một hàng */
+@container (min-width: 560px) {
+  .payActions {
+    grid-template-columns: 1.4fr 1fr 1fr;
+  }
+
+  .payActions > :first-child {
+    grid-column: auto;
+  }
+}
+
+/* ---------- Mã VietQR + thông tin chuyển khoản ---------- */
+.qrWrap {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qrBox {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.qrLink {
+  flex: none;
+  display: block;
+}
+
+/* Ảnh VietQR mẫu compact2 có tỉ lệ 540 × 640 */
+.qrImg {
+  display: block;
+  width: 128px;
+  aspect-ratio: 540 / 640;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+}
+
+.kvs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kv small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--app-muted);
+}
+
+.kvValue {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+}
+
+.kvText {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container (min-width: 520px) {
+  .qrBox {
+    gap: 20px;
+  }
+
+  .qrImg {
+    width: 160px;
+  }
+
+  .kvs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 16px;
+  }
+}

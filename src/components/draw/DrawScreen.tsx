@@ -1,6 +1,7 @@
 "use client";
 
-import { ActionIcon, Button, Chip, Group, Menu, ScrollArea, Skeleton, Stack } from "@mantine/core";
+import { ActionIcon, Button, Chip, Group, Menu, ScrollArea, Skeleton, Stack, Text } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { IconCards, IconDots, IconHistory, IconPlayerStop } from "@tabler/icons-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -10,6 +11,8 @@ import { useGetRooms } from "@/client/rooms/rooms.api";
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { QueryState } from "@/components/QueryState";
+import classes from "./Draw.module.css";
+import { DrawHistoryBody } from "./DrawHistoryScreen";
 import { DrawIdle } from "./DrawIdle";
 import { DrawTable } from "./DrawTable";
 import { useDrawClock } from "./useDrawClock";
@@ -68,54 +71,74 @@ function DrawRoomView({ roomId, meId, isOwner }: { roomId: number; meId: number;
   const s = draw.data;
   const game = s?.game;
   const subtitle = game?.active ? `Lượt ${game.drawn + 1} · còn ${game.remaining} lá` : s ? `Bộ bài ${s.cardCount} lá` : "";
+  // Máy tính rộng: lịch sử bốc luôn hiện ở cột phải (điện thoại xem ở nút Lịch sử)
+  const wide = useMediaQuery("(min-width: 75em)") ?? false;
 
   return (
-    <Stack gap="md">
-      <PageHeader
-        title={s?.room.name ?? "Bốc bài"}
-        subtitle={subtitle}
-        actions={
-          <>
-            <Button component={Link} href={`/draw/history?room=${roomId}`} variant="light" size="sm" radius="xl" leftSection={<IconHistory size={18} />}>
-              Lịch sử
+    <div className={classes.roomGrid} data-wide={wide || undefined}>
+      <Stack gap="md" style={{ minWidth: 0 }}>
+        <PageHeader
+          title={s?.room.name ?? "Bốc bài"}
+          subtitle={subtitle}
+          actions={
+            <>
+              {/* Máy tính rộng đã có lịch sử ở cột phải */}
+              {!wide && (
+                <Button component={Link} href={`/draw/history?room=${roomId}`} variant="light" size="sm" radius="xl" leftSection={<IconHistory size={18} />}>
+                  Lịch sử
+                </Button>
+              )}
+              {s && (s.room.canAdd || s.canEnd) && (
+                <Menu position="bottom-end" shadow="md" radius="md">
+                  <Menu.Target>
+                    <ActionIcon variant="subtle" color="dark" size="lg" radius="xl" aria-label="Thêm thao tác">
+                      <IconDots size={20} />
+                    </ActionIcon>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    {s.room.canAdd && (
+                      <Menu.Item component={Link} href={`/draw/deck?room=${roomId}`} leftSection={<IconCards size={16} />}>
+                        Bộ bài · thêm lá
+                      </Menu.Item>
+                    )}
+                    {s.canEnd && (
+                      <Menu.Item
+                        color="red"
+                        leftSection={<IconPlayerStop size={16} />}
+                        onClick={() => window.confirm("Kết thúc ván này? Lịch sử bốc vẫn được giữ.") && end.mutate(roomId)}
+                      >
+                        Kết thúc ván
+                      </Menu.Item>
+                    )}
+                  </Menu.Dropdown>
+                </Menu>
+              )}
+            </>
+          }
+        />
+        <QueryState query={draw} loader={<Skeleton height={440} radius="xl" />}>
+          {(state) =>
+            state.game?.active ? (
+              <DrawTable state={state} game={state.game} meId={meId} revealing={clock.revealing} waitLeft={clock.waitLeft} />
+            ) : (
+              <DrawIdle state={state} meId={meId} isOwner={isOwner} />
+            )
+          }
+        </QueryState>
+      </Stack>
+      {wide && (
+        <aside className={classes.sidePanel} aria-label="Lịch sử bốc">
+          <Group justify="space-between" mb="sm">
+            <Text fw={800} fz={15.5}>
+              Lịch sử bốc
+            </Text>
+            <Button component={Link} href={`/draw/history?room=${roomId}`} variant="subtle" size="compact-sm">
+              Xem các ván cũ
             </Button>
-            {s && (s.room.canAdd || s.canEnd) && (
-              <Menu position="bottom-end" shadow="md" radius="md">
-                <Menu.Target>
-                  <ActionIcon variant="subtle" color="dark" size="lg" radius="xl" aria-label="Thêm thao tác">
-                    <IconDots size={20} />
-                  </ActionIcon>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  {s.room.canAdd && (
-                    <Menu.Item component={Link} href={`/draw/deck?room=${roomId}`} leftSection={<IconCards size={16} />}>
-                      Bộ bài · thêm lá
-                    </Menu.Item>
-                  )}
-                  {s.canEnd && (
-                    <Menu.Item
-                      color="red"
-                      leftSection={<IconPlayerStop size={16} />}
-                      onClick={() => window.confirm("Kết thúc ván này? Lịch sử bốc vẫn được giữ.") && end.mutate(roomId)}
-                    >
-                      Kết thúc ván
-                    </Menu.Item>
-                  )}
-                </Menu.Dropdown>
-              </Menu>
-            )}
-          </>
-        }
-      />
-      <QueryState query={draw} loader={<Skeleton height={440} radius="xl" />}>
-        {(state) =>
-          state.game?.active ? (
-            <DrawTable state={state} game={state.game} meId={meId} revealing={clock.revealing} waitLeft={clock.waitLeft} />
-          ) : (
-            <DrawIdle state={state} meId={meId} isOwner={isOwner} />
-          )
-        }
-      </QueryState>
-    </Stack>
+          </Group>
+          <DrawHistoryBody roomId={roomId} compact />
+        </aside>
+      )}
+    </div>
   );
 }
