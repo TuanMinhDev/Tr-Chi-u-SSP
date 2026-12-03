@@ -5,7 +5,7 @@ import { settleStatus } from "@/lib/shareStatus";
 import { badRequest, notFound } from "../http";
 import { prisma } from "../prisma";
 import type { BillPayload } from "../validators/bills";
-import { loadPeople, splitOrThrow, TX_OPTIONS, writeContent } from "./billSave";
+import { loadPeople, partsOf, splitOrThrow, TX_OPTIONS, writeContent } from "./billSave";
 import { getBillDetail } from "./bills";
 import { cleanupRideImages } from "./rides";
 import { notify } from "./notifications";
@@ -20,6 +20,7 @@ type ExistingShare = {
   claimAmount: number | null;
   status: ShareStatus;
   participant: boolean;
+  parts: number;
 };
 
 /**
@@ -45,7 +46,7 @@ export async function reviseBill(admin: User, id: number, payload: BillPayload, 
     for (const share of bill.shares) {
       const amount = next.get(share.userId);
       next.delete(share.userId);
-      const line = await reviseShare(tx, bill.payerId, share, amount, reason, admin.id);
+      const line = await reviseShare(tx, bill.payerId, share, amount, partsOf(payload, share.userId), reason, admin.id);
       if (line) {
         changed.push(line.summary);
         await notify(tx, [share.userId], id, `Admin sửa "${payload.title}": ${line.message}. Lý do: ${reason}`);
@@ -56,7 +57,7 @@ export async function reviseBill(admin: User, id: number, payload: BillPayload, 
     for (const [userId, amount] of next) {
       const status = userId === bill.payerId || amount === 0 ? "CONFIRMED" : "PENDING";
       const created = await tx.billShare.create({
-        data: { billId: id, userId, amount, paidAmount: status === "CONFIRMED" ? amount : 0, status },
+        data: { billId: id, userId, amount, parts: partsOf(payload, userId), paidAmount: status === "CONFIRMED" ? amount : 0, status },
       });
       await logEvent(tx, created.id, { type: "BILL_REVISED", actorId: admin.id, amount, note: `Thêm vào hoá đơn: ${reason}` });
       if (status === "PENDING") {
@@ -80,7 +81,15 @@ export async function reviseBill(admin: User, id: number, payload: BillPayload, 
  * Người bị bỏ mà chưa trả, chưa báo chuyển → xoá khoản. Đã trả / đang báo chuyển → giữ khoản (0đ, không còn tham gia)
  * để người trả quán duyệt rồi hoàn lại, và lịch sử trả tiền vẫn còn.
  */
-async function reviseShare(tx: Tx, payerId: number, share: ExistingShare, amount: number | undefined, reason: string, adminId: number) {
+async function reviseShare(
+  tx: Tx,
+  payerId: number,
+  share: ExistingShare,
+  amount: number | undefined,
+  parts: number,
+  reason: string,
+  adminId: number,
+) {
   const isPayer = share.userId === payerId;
   const claimed = share.status === "CLAIMED";
   const participant = amount !== undefined;
@@ -91,14 +100,18 @@ async function reviseShare(tx: Tx, payerId: number, share: ExistingShare, amount
   }
 
   const newAmount = amount ?? 0;
-  if (newAmount === share.amount && participant === share.participant) return null;
+  if (newAmount === share.amount && participant === share.participant) {
+    // Số tiền không đổi (vd hoá đơn chia theo món) nhưng đổi số phần chia đều → chỉ ghi lại, không báo ai
+    if (parts !== share.parts) await tx.billShare.update({ where: { id: share.id }, data: { parts } });
+    return null;
+  }
 
   const paidAmount = isPayer ? newAmount : share.paidAmount;
   // Đang chờ duyệt: luôn giữ để người trả quán duyệt (duyệt xong mới tính còn nợ / hoàn lại số đã chuyển).
   // Đang mâu thuẫn mà vẫn còn nợ thì giữ; còn lại tính lại từ đầu.
   const keep = claimed || (share.status === "DISPUTED" && newAmount - paidAmount > 0);
   const status: ShareStatus = keep ? share.status : settleStatus(newAmount, paidAmount);
-  await tx.billShare.update({ where: { id: share.id }, data: { amount: newAmount, paidAmount, status, participant } });
+  await tx.billShare.update({ where: { id: share.id }, data: { amount: newAmount, paidAmount, status, participant, parts } });
   await logEvent(tx, share.id, {
     type: "BILL_REVISED",
     actorId: adminId,

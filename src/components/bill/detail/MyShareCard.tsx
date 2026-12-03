@@ -19,7 +19,7 @@ type MyShare = NonNullable<IBillDetail["myShare"]>;
  * Phần của tôi: còn nợ bao nhiêu + QR + "Tôi đã chuyển khoản" (gửi bill) / "Tôi quên chụp bill" / "Trả tiền mặt".
  * Người nhận bấm "Đã nhận" ở máy họ → thẻ đổi sang "Xong rồi!" + pháo giấy ngay trên máy tôi.
  */
-export function MyShareCard({ share, payer }: { share: MyShare; payer: IBillDetail["payer"] }) {
+export function MyShareCard({ share, payer, parts = 1 }: { share: MyShare; payer: IBillDetail["payer"]; /** Chia đều: trả mấy phần */ parts?: number }) {
   const [claimMode, setClaimMode] = useState<ClaimMethod | null>(null);
   const canPay = (share.status === "PENDING" || share.status === "DISPUTED") && share.outstanding > 0;
   const lastClaim = [...share.events].reverse().find((e) => e.type === "CLAIM" || e.type === "CLAIM_NO_PROOF" || e.type === "CLAIM_CASH");
@@ -38,7 +38,10 @@ export function MyShareCard({ share, payer }: { share: MyShare; payer: IBillDeta
     <section ref={flashRef} className={classes.payCard} data-quiet={canPay ? undefined : true} aria-label="Phần của bạn">
       {party > 0 && <Confetti key={party} active />}
         <div>
-          <span className={classes.payLabel}>{canPay ? `Phần của bạn · chuyển cho ${payer.displayName}` : "Phần của bạn"}</span>
+          <span className={classes.payLabel}>
+            {parts > 1 ? `Phần của bạn (${parts} phần)` : "Phần của bạn"}
+            {canPay && ` · chuyển cho ${payer.displayName}`}
+          </span>
           <span className={classes.payAmount} style={share.status === "CONFIRMED" ? { color: "var(--app-teal)" } : undefined}>
             {formatVnd(canPay ? share.outstanding : share.amount)}
           </span>

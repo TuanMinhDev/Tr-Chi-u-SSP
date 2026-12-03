@@ -34,6 +34,66 @@ describe("splitBill — chia đều", () => {
   });
 });
 
+describe("splitBill — chia đều, một người trả nhiều phần", () => {
+  it("4 người, 1 người trả hộ bạn (2 phần) → chia 5 phần", () => {
+    const r = splitBill({
+      ...base,
+      participantIds: [1, 2, 3, 4],
+      parts: [{ userId: 2, parts: 2 }],
+      items: [{ amount: 250_000, eaters: [] }],
+    });
+    expect(amountOf(r, 2)).toBe(100_000);
+    expect(amountOf(r, 3)).toBe(50_000);
+    expect(amountOf(r, 4)).toBe(50_000);
+    expect(amountOf(r, 1)).toBe(50_000);
+    expect(r.toCollect).toBe(200_000);
+  });
+
+  it("người trả quán trả 2 phần thì gánh luôn phần lẻ, tổng vẫn khớp", () => {
+    const r = splitBill({ ...base, parts: [{ userId: 1, parts: 2 }], items: [{ amount: 100_000, eaters: [] }] });
+    expect(amountOf(r, 2)).toBe(25_000);
+    expect(amountOf(r, 3)).toBe(25_000);
+    expect(amountOf(r, 1)).toBe(50_000);
+    expect(r.shares.reduce((t, s) => t + s.amount, 0)).toBe(100_000);
+  });
+
+  it("phụ phí / giảm giá cũng chia theo số phần", () => {
+    const r = splitBill({
+      ...base,
+      parts: [{ userId: 3, parts: 3 }],
+      items: [{ amount: 100_000, eaters: [] }],
+      extras: [{ amount: 20_000 }, { amount: -20_000 }, { amount: 50_000 }],
+    });
+    expect(r.grandTotal).toBe(150_000);
+    expect(amountOf(r, 3)).toBe(90_000);
+    expect(amountOf(r, 2)).toBe(30_000);
+    expect(amountOf(r, 1)).toBe(30_000);
+  });
+
+  it("tiền xe đã chọn người đi vẫn chia đầu người, không theo số phần", () => {
+    const r = splitBill({
+      ...base,
+      payerId: 9,
+      participantIds: [1, 2],
+      parts: [{ userId: 1, parts: 2 }],
+      items: [
+        { amount: 90_000, eaters: [] },
+        { amount: 40_000, eaters: [{ userId: 1, portions: 1 }, { userId: 2, portions: 1 }], ride: true },
+      ],
+    });
+    expect(amountOf(r, 1)).toBe(80_000);
+    expect(amountOf(r, 2)).toBe(50_000);
+  });
+
+  it("bỏ qua số phần của người không tham gia, số phần < 1, và khi chia theo món", () => {
+    const noise = { parts: [{ userId: 7, parts: 5 }, { userId: 2, parts: 0 }] };
+    const r = splitBill({ ...base, ...noise, items: [{ amount: 90_000, eaters: [] }] });
+    expect(r.shares.map((s) => s.amount)).toEqual([30_000, 30_000, 30_000]);
+    const items = splitBill({ ...base, mode: "ITEMS", parts: [{ userId: 2, parts: 2 }], items: [{ amount: 90_000, eaters: [] }] });
+    expect(items.shares.map((s) => s.amount)).toEqual([30_000, 30_000, 30_000]);
+  });
+});
+
 describe("splitBill — chia theo món", () => {
   it("món chung chia cho người dùng chung, món chưa chọn ai chia cả nhóm", () => {
     const r = splitBill({

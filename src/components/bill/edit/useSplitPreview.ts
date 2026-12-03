@@ -23,6 +23,9 @@ export function useSplitPreview(): {
       mode: values.splitMode ?? "EQUAL",
       participantIds: (values.participantIds ?? []).filter((id): id is number => typeof id === "number"),
       payerId,
+      parts: (values.participantParts ?? []).flatMap((p) =>
+        typeof p?.userId === "number" && typeof p.parts === "number" ? [{ userId: p.userId, parts: p.parts }] : [],
+      ),
       items: [
         ...(values.items ?? []).map((i) => ({
           amount: i?.amount ?? 0,

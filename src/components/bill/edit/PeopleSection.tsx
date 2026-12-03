@@ -18,8 +18,13 @@ export function PeopleSection({ members, lockPayer = false }: { members: IRoomMe
 
   const setParticipants = (next: number[]) => {
     setValue("participantIds", next, { shouldDirty: true, shouldValidate: formState.isSubmitted });
-    // Bỏ người khỏi nhóm thì bỏ luôn họ khỏi các món
+    // Bỏ người khỏi nhóm thì bỏ luôn họ khỏi các món, chuyến xe, số phần chia đều
     const keep = new Set(next);
+    setValue(
+      "participantParts",
+      (getValues("participantParts") ?? []).filter((p) => keep.has(p.userId)),
+      { shouldDirty: true },
+    );
     setValue(
       "items",
       getValues("items").map((item) => ({ ...item, eaters: (item.eaters ?? []).filter((e) => keep.has(e.userId)) })),

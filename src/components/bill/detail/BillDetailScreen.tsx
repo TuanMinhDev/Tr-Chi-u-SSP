@@ -120,7 +120,7 @@ function BillDetail({ bill, celebrate, embedded }: { bill: IBillDetail; celebrat
       </section>
 
       <Stack gap="md" className="tc-stagger">
-        {bill.myShare && <MyShareCard share={bill.myShare} payer={bill.payer} />}
+        {bill.myShare && <MyShareCard share={bill.myShare} payer={bill.payer} parts={bill.splitMode === "EQUAL" ? bill.myShare.parts : 1} />}
         <ShareList bill={bill} />
         <ItemsBreakdown bill={bill} />
       </Stack>

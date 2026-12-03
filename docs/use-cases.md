@@ -12,6 +12,7 @@ App chia tiền khi cả nhóm uống trà chiều: một người trả quán, 
 **Quy tắc chung**
 - Chỉ admin tạo phòng (tên + mã phòng **admin tự nhập**, 4–12 ký tự chữ / số, không phân biệt hoa thường, không trùng phòng khác kể cả phòng đã lưu trữ). **Mỗi thành viên ở đúng một phòng**; admin không ở phòng nào. Dữ liệu vẫn lưu dạng nhiều-nhiều (`RoomMember`) để sau này một người ở nhiều phòng.
 - **Không làm tròn**: mỗi người chuyển đúng đến từng đồng, mã QR cũng đúng số đó. Chia đều không hết (vd 100.000đ / 3) thì người trả quán gánh vài đồng lẻ để tổng khớp.
+- **Chia đều theo phần**: mỗi người 1 phần; ai trả hộ bạn (người không dùng app) thì 2 phần trở lên (vd 4 người, 1 người 2 phần → tổng chia 5 phần). Tiền xe đã chọn người đi vẫn chia đầu người. Chia theo món thì không dùng số phần này (chọn số phần ở từng món).
 - **Còn nợ = phải trả − đã trả.** Lớn hơn 0 là còn nợ, bằng 0 là xong, nhỏ hơn 0 là người trả quán phải hoàn lại.
 - Báo đã trả mà người trả quán không bấm gì trong **2 ngày** thì app tự duyệt.
 
@@ -159,6 +160,9 @@ Mỗi trường hợp test có mã `TCxx.y`. Test tự động nằm ở `tests/
 |---|---|---|
 | TC14.1 | Chia đều 100.000đ cho 3 người | 33.333đ / 33.333đ, người trả quán 33.334đ (không làm tròn) |
 | TC14.1c | Chia đều 200.000đ cho 3 | Người nợ 66.666đ, người trả quán 66.668đ (gánh đồng lẻ); người trả không chia → 66.667 / 66.667 / 66.666, thu đủ đúng 200.000đ |
+| TC14.1d | Chia đều 100.000đ cho 3 người, 1 người trả hộ bạn (2 phần) | Chia 4 phần: người 2 phần nợ 50.000đ (mã QR đúng số đó), mỗi người còn lại 25.000đ; lưu nháp giữ số phần |
+| TC14.1e | Có số phần nhưng chia theo món / số phần 0 hoặc quá 99 | Chia theo món bỏ qua số phần; số phần sai → 400 |
+| TC14.1f | Admin sửa hoá đơn đã gửi, tăng số phần 1 người (90.000đ, 4 + 1 + 1 phần) | 60.000đ / 15.000đ / 15.000đ, người bị đổi được báo |
 | TC14.1b | Đơn Grab nhóm (56.589đ, 27.271đ) | Mỗi người trả đúng số trên đơn; mã QR có đúng số tiền đó |
 | TC14.2 | Chia theo món + combo theo số phần | Tiền món chia theo số phần |
 | TC14.3 | Món chưa ai chọn | Chia đều cả nhóm |

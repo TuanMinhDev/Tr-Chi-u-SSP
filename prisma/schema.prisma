@@ -356,6 +356,8 @@ model BillShare {
   userId      Int
   /// Phần phải trả theo hoá đơn
   amount      Int         @default(0)
+  /// Chia đều: người này trả mấy phần (vd trả hộ 1 bạn không dùng app = 2 phần). Chia theo món thì bỏ qua
+  parts       Int         @default(1)
   /// Số tiền đã trả được xác nhận
   paidAmount  Int         @default(0)
   /// Số tiền đang báo đã chuyển, chờ duyệt

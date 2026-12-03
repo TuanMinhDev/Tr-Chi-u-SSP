@@ -68,6 +68,8 @@ function toShare(bill: BillDetailRow, s: ShareRow, viewer: User) {
     displayName: s.user.displayName,
     fullName: s.user.fullName,
     amount: s.amount,
+    /** Chia đều: trả mấy phần */
+    parts: s.parts,
     paidAmount: s.paidAmount,
     /** Còn nợ (âm = cần hoàn lại) */
     outstanding: left,
@@ -149,6 +151,8 @@ export function toBillDetail(bill: BillDetailRow, viewer: User) {
     extras: bill.extras.map((e) => ({ id: e.id, name: e.name, amount: e.amount })),
     /** Người đang nằm trong danh sách chia (người admin đã bỏ ra mà còn giữ khoản để hoàn tiền thì không tính) */
     participantIds: bill.shares.filter((s) => s.participant).map((s) => s.userId),
+    /** Chia đều: ai trả nhiều hơn 1 phần */
+    participantParts: bill.shares.filter((s) => s.participant && s.parts > 1).map((s) => ({ userId: s.userId, parts: s.parts })),
     people: billPeople(bill),
     shares,
     isPayer,

@@ -149,6 +149,47 @@ describe("UC14 Chia tiền", () => {
     expect(amounts.sort()).toEqual([66666, 66667, 66667]);
   });
 
+  it("TC14.1d chia đều, một người trả hộ bạn (2 phần) → 3 người chia 4 phần; nháp giữ số phần", async () => {
+    const payload = billPayload(a.id, [a.id, b.id, c.id], [item("Trà", 100000)], { participantParts: [{ userId: b.id, parts: 2 }] });
+    const draft = (await a.client.post("/bills", { roomId: room.id })).data.id;
+    expect((await a.client.put(`/bills/${draft}`, payload)).status).toBe(200);
+    expect((await a.client.get(`/bills/${draft}`)).data.participantParts).toEqual([{ userId: b.id, parts: 2 }]);
+    const sent = (await a.client.post(`/bills/${draft}/send`, payload)).data;
+    expect([shareOf(sent, b.id), shareOf(sent, c.id), shareOf(sent, a.id)].map((s) => [s.amount, s.parts])).toEqual([
+      [50000, 2],
+      [25000, 1],
+      [25000, 1],
+    ]);
+    const mine = (await b.client.get(`/bills/${draft}`)).data.myShare;
+    expect(new URL(mine.qrUrl).searchParams.get("amount")).toBe("50000");
+  });
+
+  it("TC14.1e số phần chỉ tính khi chia đều; số phần 0 hoặc quá 99 → 400", async () => {
+    const parts = { participantParts: [{ userId: b.id, parts: 2 }] };
+    const byItems = await createSentBill(a.client, room.id, billPayload(a.id, [a.id, b.id], [item("Trà", 60000)], { ...parts, splitMode: "ITEMS" }));
+    expect(shareOf(byItems, b.id).amount).toBe(30000);
+    const draft = (await a.client.post("/bills", { roomId: room.id })).data.id;
+    for (const bad of [0, 100]) {
+      const r = await a.client.put(`/bills/${draft}`, billPayload(a.id, [a.id, b.id], [item("Trà", 60000)], { participantParts: [{ userId: b.id, parts: bad }] }));
+      expect(r.status).toBe(400);
+    }
+  });
+
+  it("TC14.1f admin sửa hoá đơn đã gửi: tăng số phần → tiền tính lại, người bị đổi được báo", async () => {
+    const bill = await createSentBill(a.client, room.id, billPayload(a.id, [a.id, b.id, c.id], [item("Trà", 90000)], { title: `Phần ${tag}` }));
+    expect(shareOf(bill, c.id).amount).toBe(30000);
+    const payload = billPayload(a.id, [a.id, b.id, c.id], [item("Trà", 90000)], { title: `Phần ${tag}`, participantParts: [{ userId: c.id, parts: 4 }] });
+    const r = await admin.post(`/bills/${bill.id}/revise`, { payload, reason: "Cường trả hộ 3 bạn" });
+    expect(r.status).toBe(200);
+    expect([shareOf(r.data, c.id), shareOf(r.data, b.id), shareOf(r.data, a.id)].map((s) => [s.amount, s.parts])).toEqual([
+      [60000, 4],
+      [15000, 1],
+      [15000, 1],
+    ]);
+    const notes = (await c.client.get("/notifications")).data.items.map((n: { message: string }) => n.message);
+    expect(notes.some((m: string) => m.includes(`Admin sửa "Phần ${tag}"`))).toBe(true);
+  });
+
   it("TC14.1b đơn Grab nhóm: mỗi người trả đúng số trên đơn, mã QR đúng số đó", async () => {
     const grab = (who: NewUser, amount: number) => item(`Phần của ${who.displayName}`, amount, [{ userId: who.id, portions: 1 }]);
     const bill = await createSentBill(a.client, room.id, billPayload(a.id, [a.id, b.id, c.id], [grab(b, 56589), grab(c, 27271)], { splitMode: "ITEMS" }));

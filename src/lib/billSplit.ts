@@ -4,7 +4,8 @@
  * - server: tính lại khi chốt & gửi (không tin số từ trình duyệt)
  *
  * Quy tắc:
- * - Chia đều: tổng (món + phụ phí/giảm giá) chia đều cho mọi người; riêng tiền xe chỉ chia cho người đi chuyến đó.
+ * - Chia đều: tổng (món + phụ phí/giảm giá) chia theo số phần — mỗi người 1 phần, ai trả hộ bạn thì 2 phần
+ *   (4 người, Lan 2 phần → chia 5, Lan trả 2/5); riêng tiền xe chỉ chia cho người đi chuyến đó.
  * - Chia theo món: mỗi món chia theo số phần mỗi người lấy (combo 3 ly: Lan 2, Hùng 1 → 2/3 và 1/3);
  *   món chưa chọn ai thì chia đều cho cả nhóm. Phụ phí/giảm giá phân bổ theo tỷ lệ tiền món.
  * - Làm tròn mỗi người XUỐNG `roundTo` (app dùng 1đ = đúng đến từng đồng) nên người nợ không bao giờ trả dư:
@@ -25,6 +26,8 @@ export interface SplitInput {
   mode: SplitMode;
   participantIds: number[];
   payerId: number;
+  /** Chia đều: ai trả mấy phần (không có = 1 phần). Chia theo món thì bỏ qua — đã chọn số phần từng món */
+  parts?: { userId: number; parts: number }[];
   /** `ride`: tiền xe — kể cả khi chia đều, chỉ chia cho người đi chuyến đó (eaters) */
   items: { amount: number; eaters: ItemEater[]; ride?: boolean }[];
   /** Phụ phí (dương) / giảm giá (âm) */
@@ -66,8 +69,9 @@ export function splitBill(input: SplitInput): SplitResult {
   const grandTotal = itemsTotal + extrasTotal;
   if (grandTotal < 0) throw new SplitError("Tổng tiền đang âm — kiểm tra lại dòng giảm giá");
 
-  const itemPart = allocateItems(input.mode, ids, input.items);
-  const extraPart = allocateExtras(ids, itemPart, itemsTotal, extrasTotal);
+  const weights = partWeights(input.mode, ids, input.parts ?? []);
+  const itemPart = allocateItems(input.mode, ids, weights, input.items);
+  const extraPart = allocateExtras(ids, weights, itemPart, itemsTotal, extrasTotal);
   const exact: Amounts = new Map(ids.map((id) => [id, get(itemPart, id) + get(extraPart, id)]));
   const rounded = roundShares(ids, exact, input.payerId, grandTotal, Math.max(1, input.roundTo));
 
@@ -86,10 +90,26 @@ function get(map: Amounts, id: number): number {
   return map.get(id) ?? 0;
 }
 
-function allocateItems(mode: SplitMode, ids: number[], items: SplitInput["items"]): Amounts {
+/** Số phần mỗi người: chia đều thì theo `parts` (tối thiểu 1), chia theo món thì ai cũng 1 */
+function partWeights(mode: SplitMode, ids: number[], parts: NonNullable<SplitInput["parts"]>): Amounts {
+  const weights: Amounts = new Map(ids.map((id) => [id, 1]));
+  if (mode !== "EQUAL") return weights;
+  for (const p of parts) {
+    if (weights.has(p.userId) && Number.isInteger(p.parts) && p.parts >= 1) weights.set(p.userId, p.parts);
+  }
+  return weights;
+}
+
+/** Chia `amount` cho cả nhóm theo số phần */
+function addByWeight(part: Amounts, weights: Amounts, amount: number) {
+  const total = sum([...weights.values()]);
+  for (const [id, w] of weights) part.set(id, get(part, id) + (amount * w) / total);
+}
+
+function allocateItems(mode: SplitMode, ids: number[], weights: Amounts, items: SplitInput["items"]): Amounts {
   const part: Amounts = new Map(ids.map((id) => [id, 0]));
   if (mode === "EQUAL") {
-    // Chia đều: món gộp chung chia đều; tiền xe vẫn chỉ chia cho người đi chuyến đó
+    // Chia đều: món gộp chung chia theo số phần mỗi người; tiền xe vẫn chỉ chia cho người đi chuyến đó
     let pooled = 0;
     for (const item of items) {
       const riders = item.ride ? mergeEaters(item.eaters.filter((e) => part.has(e.userId) && e.portions > 0)) : [];
@@ -100,7 +120,7 @@ function allocateItems(mode: SplitMode, ids: number[], items: SplitInput["items"
       const totalPortions = sum(riders.map((e) => e.portions));
       for (const e of riders) part.set(e.userId, get(part, e.userId) + (item.amount * e.portions) / totalPortions);
     }
-    for (const id of ids) part.set(id, get(part, id) + pooled / ids.length);
+    addByWeight(part, weights, pooled);
     return part;
   }
   for (const item of items) {
@@ -122,13 +142,13 @@ function mergeEaters(eaters: ItemEater[]): ItemEater[] {
   return [...merged].map(([userId, portions]) => ({ userId, portions }));
 }
 
-function allocateExtras(ids: number[], itemPart: Amounts, itemsTotal: number, extrasTotal: number): Amounts {
-  const part: Amounts = new Map();
-  for (const id of ids) {
-    const ratio = itemsTotal > 0 ? get(itemPart, id) / itemsTotal : 1 / ids.length;
-    part.set(id, extrasTotal * ratio);
+function allocateExtras(ids: number[], weights: Amounts, itemPart: Amounts, itemsTotal: number, extrasTotal: number): Amounts {
+  if (itemsTotal <= 0) {
+    const part: Amounts = new Map();
+    addByWeight(part, weights, extrasTotal);
+    return part;
   }
-  return part;
+  return new Map(ids.map((id) => [id, (extrasTotal * get(itemPart, id)) / itemsTotal]));
 }
 
 /** Sai số của phép chia số thực (vd 69999.99999999) không được làm mất 1đ khi làm tròn xuống */

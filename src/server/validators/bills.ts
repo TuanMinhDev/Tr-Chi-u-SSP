@@ -47,6 +47,8 @@ export const billPayloadSchema = z.object({
   splitMode: z.enum(["EQUAL", "ITEMS"]),
   printedTotal: money,
   participantIds: z.array(userId).min(1, "Chọn ít nhất 1 người tham gia").max(100),
+  /** Chia đều: ai trả nhiều hơn 1 phần (vd trả hộ bạn không dùng app = 2). Không có trong danh sách = 1 phần */
+  participantParts: z.array(z.object({ userId, parts: portions })).max(100).default([]),
   items: z.array(itemSchema).max(200),
   /** Phụ phí / giảm giá — màn chia không còn mục này (AI chia sẵn vào từng món); giữ cho hoá đơn cũ */
   extras: z.array(extraSchema).max(50).default([]),

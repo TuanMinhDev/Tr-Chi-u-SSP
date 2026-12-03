@@ -63,6 +63,7 @@ export async function sendBill(viewer: User, id: number, payload: BillPayload) {
           billId: id,
           userId: s.userId,
           amount: s.amount,
+          parts: partsOf(payload, s.userId),
           paidAmount: done ? s.amount : 0,
           status: done ? ("CONFIRMED" as const) : ("PENDING" as const),
           confirmedAt: done ? new Date() : null,
@@ -122,11 +123,17 @@ export async function loadPeople(roomId: number, payload: BillPayload, billId?: 
   return new Map(users.map((u) => [u.id, u]));
 }
 
+/** Chia đều: người này trả mấy phần (mặc định 1) */
+export function partsOf(payload: BillPayload, userId: number): number {
+  return payload.participantParts.find((p) => p.userId === userId)?.parts ?? 1;
+}
+
 function split(payload: BillPayload): SplitResult {
   return splitBill({
     mode: payload.splitMode,
     participantIds: payload.participantIds,
     payerId: payload.payerId,
+    parts: payload.participantParts,
     items: [
       ...payload.items,
       // Tiền xe: chia đều cho người đi chuyến đó (không ai được chọn thì cả nhóm)
@@ -211,6 +218,6 @@ async function writeDraftShares(tx: Prisma.TransactionClient, billId: number, p:
   const amounts = new Map(result?.shares.map((s) => [s.userId, s.amount]));
   await tx.billShare.deleteMany({ where: { billId } });
   await tx.billShare.createMany({
-    data: [...new Set(p.participantIds)].map((userId) => ({ billId, userId, amount: amounts.get(userId) ?? 0 })),
+    data: [...new Set(p.participantIds)].map((userId) => ({ billId, userId, amount: amounts.get(userId) ?? 0, parts: partsOf(p, userId) })),
   });
 }

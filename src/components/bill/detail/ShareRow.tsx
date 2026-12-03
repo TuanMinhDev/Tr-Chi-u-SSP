@@ -40,6 +40,12 @@ export function ShareRow({ bill, share, busy, onAction, onReject, onResolve }: P
           <div style={{ minWidth: 0 }}>
             <Text fw={600} lineClamp={1}>
               {share.displayName}
+              {bill.splitMode === "EQUAL" && share.parts > 1 && (
+                <Text span size="sm" c="brand.7" fw={700}>
+                  {" "}
+                  · {share.parts} phần
+                </Text>
+              )}
             </Text>
             {isPayerShare ? (
               <Text size="xs" c="brand.7" fw={600}>

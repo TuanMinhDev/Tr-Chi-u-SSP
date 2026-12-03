@@ -7,6 +7,7 @@ import { formatVnd } from "@/lib/money";
 /** Chi tiết món (kèm icon món) + tiền xe (ai đi chuyến nào) + phụ phí — thu gọn mặc định */
 export function ItemsBreakdown({ bill }: { bill: IBillDetail }) {
   const nameOf = (id: number) => bill.shares.find((s) => s.userId === id)?.displayName ?? "";
+  const extraParts = bill.splitMode === "EQUAL" ? bill.participantParts : [];
   const eatersText = (eaters: { userId: number; portions: number }[]) =>
     eaters.map((e) => (e.portions > 1 ? `${nameOf(e.userId)} ×${e.portions}` : nameOf(e.userId))).join(", ");
   return (
@@ -63,6 +64,11 @@ export function ItemsBreakdown({ bill }: { bill: IBillDetail }) {
                 </Text>
               </Group>
             ))}
+            {extraParts.length > 0 && (
+              <Text size="xs" c="dimmed">
+                Chia đều theo phần: {extraParts.map((p) => `${nameOf(p.userId)} ${p.parts} phần`).join(", ")}, còn lại mỗi người 1 phần
+              </Text>
+            )}
             <Group justify="space-between" pt={6} style={{ borderTop: "1px dashed var(--app-border)" }}>
               <Text fw={700}>Tổng</Text>
               <Text fw={700} className="tabular-nums">
